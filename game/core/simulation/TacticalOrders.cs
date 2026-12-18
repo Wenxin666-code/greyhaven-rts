@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 using System.Collections.Generic;
@@ -10,18 +10,18 @@ public partial class Campaign {
   o.MovingFireTarget=null;
   o.Waypoints.Clear();o.WaypointIndex=0;o.PatrolStart=0;o.Patrol=false;
  }
- public static float ScanRange(Piece o){
-  if(o.T.Building||o.Entrenched)return ReferenceBalance.Range(o);
+ public float ScanRange(Piece o){
+  if(o.T.Building||o.Entrenched)return CombatRange(o);
   return o.GuardHome.HasValue||o.Advancing?ReferenceBalance.LockRange(o):ReferenceBalance.Range(o);
  }
  public void Guard(Piece o){
   if(!o.Deployed)return;Halt(o);o.GuardHome=o.P;o.ScanIn=0;
  }
  public bool GuardAt(Piece o,PointF p){
-  if(!Move(o,p,false))return false;o.GuardHome=p;o.GuardTravelling=true;return true;
+  if(!Move(o,p,false))return false;o.GuardHome=o.Goal;o.GuardTravelling=true;return true;
  }
  public bool EscortUnit(Piece o,Piece friend){
-  if(!o.Deployed||o.T.Building||friend==null||!friend.Alive||friend.Side!=o.Side||friend==o)return false;
+  if(!o.Deployed||o.T.Building||friend==null||!friend.Alive||!AreAllies(o.Side,friend.Side)||friend==o)return false;
   Halt(o);ReleaseInfantry(o);o.Escort=friend;
   double angle=o.Id*Math.PI*.763932;float radius=friend.T.Building?Radius(friend.T)+38:45;
   o.EscortOffset=new PointF((float)Math.Cos(angle)*radius,(float)Math.Sin(angle)*radius);
@@ -62,7 +62,10 @@ public partial class Campaign {
    if(o.Path.Count==0&&Dist(o.P,home)<12){o.GuardTravelling=false;o.GuardReturning=false;}
    else if(o.Replan<=0&&(o.GuardTravelling||o.GuardReturning||o.Escort!=null&&Dist(o.P,home)>36)){
     // A blocked anchor should not produce an A* search every frame.
-    o.Replan=1;Route(o,home);
+    if(o.Escort==null&&AlliedFootAt(o,home)){
+     if(!GuardAt(o,home))Guard(o);
+    }else Route(o,home);
+    o.Replan=1;
    }
   }
   if(o.Path.Count==0&&o.Waypoints.Count>0&&Dist(o.P,o.Goal)<12){
@@ -72,7 +75,7 @@ public partial class Campaign {
   }
  }
  bool GuardAllows(Piece o,Piece target){
-  return !o.GuardHome.HasValue||Dist(o.GuardHome.Value,TargetPoint(o.GuardHome.Value,target))<=ReferenceBalance.LockRange(o);
+  return !o.GuardHome.HasValue||Dist(o.GuardHome.Value,TargetPoint(o.GuardHome.Value,target))<=(o.T.Building?CombatRange(o):ReferenceBalance.LockRange(o));
  }
  void ReturnToMission(Piece o){
   if(o.Entrenched)return;

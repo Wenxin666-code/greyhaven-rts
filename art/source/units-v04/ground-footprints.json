@@ -28,5 +28,15 @@
     "width": 8.1,
     "length": 5.586793960182744,
     "vertices": 70190
+  },
+  "basin-rocket": {
+    "radius": 2.6941,
+    "length": 5.1075,
+    "width": 9.4
+  },
+  "basin-flame": {
+    "radius": 2.5764,
+    "length": 4.3677,
+    "width": 8.1
   }
 }

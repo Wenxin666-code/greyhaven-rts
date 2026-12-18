@@ -49,13 +49,13 @@ window.BuildingBakeV08=(()=>{
   ctx.putImageData(a,0,0);return c;
  }
  function check(base,paint,label){
-  const a=inspect(base),p=inspect(paint);if(a.ink<40)throw Error(label+' empty');if(a.bounds[0]<2||a.bounds[1]<2||a.bounds[2]>cell-2||a.bounds[3]>cell-2)throw Error(label+' clipped '+JSON.stringify(a));
+  const a=inspect(base),p=inspect(paint);if(a.ink<40)throw Error(label+' empty');if(a.bounds[0]<2||a.bounds[1]<2||a.bounds[2]>base.width-2||a.bounds[3]>base.height-2)throw Error(label+' clipped '+JSON.stringify(a));
   return {...a,paintInk:p.ink,paintFraction:p.ink/a.ink};
  }
  function stats(){const c=current,geos=new Set(),mats=new Set();let meshes=0,triangles=0;const ground=[Infinity,Infinity,-Infinity,-Infinity];for(const n of c.nodes){if(!n.mesh.isMesh)continue;meshes++;geos.add(n.mesh.geometry);mats.add(n.material);triangles+=n.mesh.geometry.index?n.mesh.geometry.index.count/3:n.mesh.geometry.attributes.position.count/3;const p=n.mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){const v=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(n.mesh.matrixWorld);if(v.y<=.061&&v.y>=-.02){ground[0]=Math.min(ground[0],v.x);ground[1]=Math.min(ground[1],v.z);ground[2]=Math.max(ground[2],v.x);ground[3]=Math.max(ground[3],v.z);}}}
   if(ground[0]<-c.spec.w/2-.012||ground[1]<-c.spec.d/2-.012||ground[2]>c.spec.w/2+.012||ground[3]>c.spec.d/2+.012)throw Error('ground fittings exceed foundation '+c.key+' '+JSON.stringify(ground));
   return {key:c.key,meshes,uniqueGeometry:geos.size,materials:mats.size,triangles,parts:M.bindings.get(c.root).parts.length,movingParts:M.bindings.get(c.root).dynamic.length,foundation:[c.spec.w,c.spec.d],groundBounds:ground};}
- function endpoint(wreck=false){M.pose(current.root,wreck?'collapse':'idle',wreck?1:0);current.ground.visible=false;const b=image('base'),p=image('paint',cell,'all',false);return {base:b.toDataURL(),paint:p.toDataURL(),audit:check(b,p,current.key+(wreck?' wreck':' complete'))};}
+ function endpoint(wreck=false,pixels=cell){M.pose(current.root,wreck?'collapse':'idle',wreck?1:0);current.ground.visible=false;const b=image('base',pixels),p=image('paint',pixels,'all',false);return {base:b.toDataURL(),paint:p.toDataURL(),audit:check(b,p,current.key+(wreck?' wreck':' complete'))};}
  function hero(angle=0,color=[62,133,190]){M.pose(current.root,'idle',0);setAngle(angle);current.ground.visible=true;const b=image('base',1024),p=image('paint',1024,'all',false),colored=combine(b,p,color);current.ground.visible=false;
   const out=canvas(1024,1024),ctx=out.getContext('2d');ctx.fillStyle='#202c32';ctx.fillRect(0,0,1024,1024);ctx.drawImage(colored,0,0);setAngle(0);return out.toDataURL();}
  function background(){M.pose(current.root,'idle',0);current.ground.visible=false;const b=image('base',cell,'background'),p=image('paint',cell,'background',false);return {base:b.toDataURL(),paint:p.toDataURL()};}

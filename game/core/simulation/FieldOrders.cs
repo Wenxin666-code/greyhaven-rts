@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
@@ -29,14 +29,20 @@ public partial class Campaign {
  public int FogRevision {get;private set;}
  const int VisionChunk=16;
  int[,,] exploredChunks;
- void Discover(int side,int x,int y){if(!discovered[side,x,y]){discovered[side,x,y]=true;if(exploredChunks==null)exploredChunks=new int[MaxFactions,(MapFogCols+VisionChunk-1)/VisionChunk,(MapFogRows+VisionChunk-1)/VisionChunk];exploredChunks[side,x/VisionChunk,y/VisionChunk]++;if(side==0)FogRevision++;}}
+ void Discover(int side,int x,int y){side=TeamOf(side);if(!discovered[side,x,y]){discovered[side,x,y]=true;if(exploredChunks==null)exploredChunks=new int[MaxFactions,(MapFogCols+VisionChunk-1)/VisionChunk,(MapFogRows+VisionChunk-1)/VisionChunk];exploredChunks[side,x/VisionChunk,y/VisionChunk]++;if(side==0)FogRevision++;}}
  float visionTimer;
- public bool Seen(int side,int x,int y){return x>=0&&y>=0&&side>=0&&side<MaxFactions&&x<MapFogCols&&y<MapFogRows&&(satelliteVision[side]||discovered[side,x,y]);}
+ public bool Seen(int side,int x,int y){return x>=0&&y>=0&&side>=0&&side<MaxFactions&&x<MapFogCols&&y<MapFogRows&&(GlobalVision||satelliteVision[side]||discovered[TeamOf(side),x,y]);}
  public bool Explored(int side,PointF p){return Battlefield.Contains(p)&&Seen(side,FogColumn(p.X),FogRow(p.Y));}
  void Reveal(){
   UpdateSatellites();
+  if(GlobalVision)return;
   int columns=MapFogCols,rows=MapFogRows;float originX=FogOriginX,originY=FogOriginY;
   foreach(var o in Units){if(!o.Deployed||o.Side<0)continue;float r=Sight(o);
+   // A deployed rifleman's reach meets the limit of his own sight. Include
+   // edge cells for deployed infantry without widening vehicle reconnaissance.
+   // Mark deployment in the cached radius so standing still cannot hide the change.
+   float half=o.Entrenched ? FogSize*.5f : 0;
+   if(o.Entrenched)r+=RangeEpsilon;
    // Exploration is permanent. An unchanged footprint, or a fully explored
    // chunk, cannot reveal new cells. A capture/type/movement change invalidates
    // the per-unit memo immediately; no discovery interval or radius changes.
@@ -45,10 +51,12 @@ public partial class Campaign {
    int left=Math.Max(0,FogColumn(o.P.X-r)),right=Math.Min(columns-1,FogColumn(o.P.X+r));
    int top=Math.Max(0,FogRow(o.P.Y-r)),bottom=Math.Min(rows-1,FogRow(o.P.Y+r));
    for(int cy=top/VisionChunk;cy<=bottom/VisionChunk;cy++)for(int cx=left/VisionChunk;cx<=right/VisionChunk;cx++){
-    if(exploredChunks!=null&&exploredChunks[o.Side,cx,cy]==VisionChunk*VisionChunk)continue;
+    int team=TeamOf(o.Side);
+    if(exploredChunks!=null&&exploredChunks[team,cx,cy]==VisionChunk*VisionChunk)continue;
     for(int y=Math.Max(top,cy*VisionChunk);y<=Math.Min(bottom,(cy+1)*VisionChunk-1);y++)
      for(int x=Math.Max(left,cx*VisionChunk);x<=Math.Min(right,(cx+1)*VisionChunk-1);x++){
-      if(discovered[o.Side,x,y])continue;float dx=originX+(x+.5f)*FogSize-o.P.X,dy=originY+(y+.5f)*FogSize-o.P.Y;
+      if(discovered[team,x,y])continue;float dx=originX+(x+.5f)*FogSize-o.P.X,dy=originY+(y+.5f)*FogSize-o.P.Y;
+      if(half>0){dx=Math.Max(0,Math.Abs(dx)-half);dy=Math.Max(0,Math.Abs(dy)-half);}
       if(dx*dx+dy*dy<=r*r)Discover(o.Side,x,y);
      }
    }
@@ -138,7 +146,7 @@ public partial class Campaign {
   foreach(double angle in new[]{0,.65,-.65,1.12,-1.12,1.52,-1.52}){
    var q=new PointF(o.P.X+(float)Math.Cos(heading+angle)*step,o.P.Y+(float)Math.Sin(heading+angle)*step);
    if(!Clear(o.P,q,Grid(Clearance(o)).Barriers,Clearance(o))||!Battlefield.ContainsFootprint(q,Clearance(o)))continue;
-   if(near.All(u=>!TrafficContact(o.T,q,u.T,u.P)||Dist(u.P,q)>=Dist(u.P,o.P)-.001f))return q;
+   if(near.All(u=>!TrafficConflict(o,q,u,u.P)||Dist(u.P,q)>=Dist(u.P,o.P)-.001f))return q;
   }return o.P;
  }
 }

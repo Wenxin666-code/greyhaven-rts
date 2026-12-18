@@ -14,7 +14,7 @@ internal sealed class BattleArt : IDisposable
     private sealed record HitMask(int Width, byte[] Bits, Rect2 Bounds);
     private readonly Dictionary<Texture2D, HitMask> hitMasks = new();
     internal const long FrameBudget = 64L * 1024 * 1024;
-    private enum FrameSource { Animation, Cell, Wall, Oil }
+    private enum FrameSource { Animation, Cell, Wall, Oil, Relay, HeavySupport }
     private readonly record struct FrameKey(FrameSource Source, long Index);
     private sealed record CachedFrame(ImageTexture Texture, LinkedListNode<FrameKey> Age, long Bytes);
     private readonly Dictionary<FrameKey, CachedFrame> frames = new();
@@ -23,6 +23,8 @@ internal sealed class BattleArt : IDisposable
     internal long CachedFrameBytes => frameBytes;
     private readonly SpriteArchive sprites = new("runtime-sprites.pak");
     private readonly SpriteArchive cells = new("runtime-cells.pak");
+    private readonly SpriteArchive relay = new("relay-v01.pak");
+    private SpriteArchive heavySupport;
     internal static readonly Color[] Factions = {
         new("#3e85be"), new("#b84233"), new("#4a9252"), new("#d1a133"), new("#8955b1"), new("#27aca6")
     };
@@ -55,11 +57,12 @@ internal sealed class BattleArt : IDisposable
             body = Cell(key + "-base", frame);
             paint = Cell(key + "-paint", frame);
         }
-        using var composed = body.GetImage();
+        bool buildingAtlas = type.Building && !type.IsWall && key != "warehouse";
+        using var composed = PortraitImage(body, buildingAtlas);
         composed.Convert(Image.Format.Rgba8);
         if (paint != null)
         {
-            using var layer = paint.GetImage();
+            using var layer = PortraitImage(paint, buildingAtlas);
             layer.Convert(Image.Format.Rgba8);
             var pixels = composed.GetData();
             var color = layer.GetData();
@@ -91,6 +94,15 @@ internal sealed class BattleArt : IDisposable
         var texture = ImageTexture.CreateFromImage(crop);
         portraits.Add(type.Key, texture);
         return texture;
+    }
+
+    private static Image PortraitImage(Texture2D texture, bool buildingAtlas)
+    {
+        var image = texture.GetImage();
+        if (!buildingAtlas) return image;
+        // Building atlases stack damage and footprint layers below the intact sprite.
+        using (image)
+            return image.GetRegion(new Rect2I(0, 0, 320, 320));
     }
 
     private static void TintContribution(byte[] pixels, byte[] paint, int i, Color tint)
@@ -155,6 +167,27 @@ internal sealed class BattleArt : IDisposable
         return loaded;
     }
 
+    // Reuse the fieldworks' lighting contribution. Cache each combination only for
+    // the lifetime of this battlefield, including a change of warehouse ownership.
+    private readonly Dictionary<(string Sprite, int? Side), Texture2D> yardTextures = new();
+
+    internal Texture2D YardTexture(string sprite, int? side)
+    {
+        if (yardTextures.TryGetValue((sprite, side), out var current)) return current;
+        var file = sprite + ".png";
+        using var body = DecodeImage(file, EmbeddedArt(file));
+        Texture2D texture;
+        if (side is int owner)
+        {
+            var mask = sprite + "-paint.png";
+            using var paint = DecodeImage(mask, EmbeddedArt(mask));
+            texture = TintImages(body, paint, Faction(owner));
+        }
+        else texture = ImageTexture.CreateFromImage(body);
+        yardTextures.Add((sprite, side), texture);
+        return texture;
+    }
+
     private static byte[] EmbeddedArt(string name)
     {
         using var stream = typeof(BattleArt).Assembly.GetManifestResourceStream(name)
@@ -165,10 +198,18 @@ internal sealed class BattleArt : IDisposable
     }
 
     internal Texture2D Frame(string name, bool required = true) =>
-        ArchiveFrame(sprites, FrameSource.Animation, name, required);
+        name == "iso-warehouse" ? Static("warehouse.png") :
+        name == "iso-warehouse-paint" ? Static("warehouse-paint.png") :
+        name == "iso-relay" || name.StartsWith("b08/relay/", StringComparison.Ordinal)
+            ? ArchiveFrame(relay, FrameSource.Relay, name, required)
+            : ArchiveFrame(sprites, FrameSource.Animation, name, required);
 
     internal Texture2D Cell(string atlas, int cell) =>
         ArchiveFrame(cells, FrameSource.Cell, $"{atlas}/{cell}", true);
+
+    internal Texture2D LauncherCell(string action, string layer, int frame) =>
+        ArchiveFrame(heavySupport ??= new SpriteArchive("heavy-support.pak"), FrameSource.HeavySupport,
+            $"heavy-launcher-{action}-{layer}/{frame}", true);
 
     private Image ReadCell(string atlas, int cell)
     {
@@ -292,6 +333,8 @@ internal sealed class BattleArt : IDisposable
         frames.Clear();
         age.Clear();
         hitMasks.Clear();
+        foreach (var texture in yardTextures.Values) texture.Dispose();
+        yardTextures.Clear();
         frameBytes = 0;
         oilBase?.Dispose();
         oilPaint?.Dispose();
@@ -305,6 +348,8 @@ internal sealed class BattleArt : IDisposable
         ReleaseBattleFrames();
         sprites.Dispose();
         cells.Dispose();
+        relay.Dispose();
+        heavySupport?.Dispose();
     }
 
     private sealed class SpriteArchive : IDisposable

@@ -29,7 +29,7 @@ public partial class Campaign {
   foreach(var u in remaining){u.Queue.Clear();u.Work=0;u.WorkPaid=0;u.Repairing=false;u.Selling=false;}
   foreach(var u in remaining.OrderBy(u=>u.T.Building))if(u.Alive){if(IsRelayStation(u)){u.Side=-1;u.Target=null;Changed();}else Kill(u);}
   UpdateSatellites();
-  string message=BasinOperation!=null?StoryFactionName(side)+"已经投降。"
+  string message=BasinOperation!=null||ShimenMission||HighlandMission?StoryFactionName(side)+"已经投降。"
    :FactionName(side)+"已投降，残余设施正在自毁。";
   if(focus!=null)SetEvent(focus.P,message);Radio=message;
  }

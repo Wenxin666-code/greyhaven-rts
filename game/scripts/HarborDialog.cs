@@ -6,6 +6,8 @@ public partial class HarborGame
     private Control scenePause, battlePause, diplomacyPanel;
     private ColorRect pauseCurtain;
     private Label battlePauseTitle, pauseCode, pauseMission;
+    private Label diplomacyNote;
+    private Button sceneReturn;
     private RichTextLabel pauseStory, pauseOrders, pauseVictory;
     private Button[] rateButtons;
     private bool diplomacyOpen;
@@ -21,14 +23,16 @@ public partial class HarborGame
         Bold(scenePause, "演出已暂停", 30, 20, 429, 50, 35);
         Accent(scenePause, 32, 85, 426, 1, new Color("#5d7265"));
         SetLit(AddButton(scenePause, "继续演出", 32, 112, 200, 45, () => SetPaused(false)), true);
-        AddButton(scenePause, "保存并返回选关", 258, 112, 200, 45, ReturnToMissions);
+        sceneReturn = AddButton(scenePause, "保存并返回选关", 258, 112, 200, 45, ReturnToMissions);
         LabelAt(scenePause, "Esc / Enter", 37, 165, 140, 23, 13).Modulate = Dim;
+        AddButton(scenePause, "最小化", 258, 165, 200, 30, MinimizeGame, 14).TooltipText = "Ctrl+M";
 
         battlePause = Strip(pauseCurtain, "#1f302f", "#a2b398");
         Position(battlePause, 285, 172, 900, 550);
         Accent(battlePause, 1, 33, 6, 112);
         pauseCode = Bold(battlePause, "", 39, 27, 730, 24, 14);
         pauseCode.Modulate = Gold;
+        AddButton(battlePause, "最小化", 752, 25, 109, 33, MinimizeGame, 14).TooltipText = "Ctrl+M";
         battlePauseTitle = Bold(battlePause, "指挥已暂停", 38, 62, 580, 77, 49);
         pauseMission = Bold(battlePause, "", 656, 96, 215, 33, 21);
         pauseMission.Modulate = Gold;
@@ -42,7 +46,6 @@ public partial class HarborGame
         AddButton(battlePause, "重开本关", 309, 381, 182, 49, () => LaunchChapter(activeChapter));
         AddButton(battlePause, "保存并返回选关", 511, 381, 170, 49, ReturnToMissions);
         AddButton(battlePause, "键盘与鼠标", 43, 443, 391, 36, OpenKeyboard);
-        AddButton(battlePause, "生产队列", 456, 443, 391, 36, () => { SetPaused(false); OpenQueue(); });
         Bold(battlePause, "对局速度", 43, 496, 99, 30, 15);
         rateButtons = new Button[4];
         for (int i = 0; i < rateButtons.Length; i++)
@@ -54,7 +57,8 @@ public partial class HarborGame
         diplomacyPanel = Strip(pauseCurtain, "#202c32", "#ecb54e");
         Position(diplomacyPanel, 280, 134, 910, 535);
         Bold(diplomacyPanel, "阵营信息", 32, 16, 410, 54, 30);
-        LabelAt(diplomacyPanel, "本关阵营关系固定，各敌方互相敌对。", 34, 66, 840, 31, 16).Modulate = Dim;
+        diplomacyNote = LabelAt(diplomacyPanel, "", 34, 66, 840, 31, 16);
+        diplomacyNote.Modulate = Dim;
         for (int i = 0; i < factionLabels.Length; i++)
         {
             int y = 116 + i * 50;
@@ -65,28 +69,31 @@ public partial class HarborGame
             factionOrders[i].ClipText = true;
         }
         AddButton(diplomacyPanel, "返回战场", 655, 467, 205, 39, () => SetDiplomacy(false));
-        MakeBasinTestPanel();
+        MakeChapterTestPanel();
     }
 
     private void RefreshPausePanels()
     {
-        pauseCurtain.Visible = started && paused;
-        UpdateBasinTest();
+        bool frontKeyboard = !started && keyboardOpen;
+        pauseCurtain.Visible = started && paused || frontKeyboard;
+        UpdateChapterTest();
         if (!pauseCurtain.Visible) return;
-        bool cinematic = SceneRunning || Finished;
+        bool cinematic = started && (SceneRunning || Finished);
         pauseCurtain.Color = new Color(Ink, (cinematic ? 171 : 177) / 255f);
-        scenePause.Visible = cinematic;
-        diplomacyPanel.Visible = !cinematic && diplomacyOpen;
-        keyboardPanel.Visible = !cinematic && keyboardOpen && !diplomacyOpen;
-        battlePause.Visible = !cinematic && !keyboardOpen && !diplomacyOpen && !basinTestOpen;
-        if (cinematic || keyboardOpen || diplomacyOpen || basinTestOpen) return;
+        scenePause.Visible = started && cinematic && !chapterTestOpen;
+        WriteCopy(sceneReturn, chapterPreview != ChapterPreview.None ? "返回选关" : "保存并返回选关");
+        diplomacyPanel.Visible = started && !cinematic && diplomacyOpen;
+        keyboardPanel.Visible = (!started || !cinematic) && keyboardOpen && !diplomacyOpen;
+        battlePause.Visible = started && !cinematic && !keyboardOpen && !diplomacyOpen && !chapterTestOpen;
+        if (!started || cinematic || keyboardOpen || diplomacyOpen || chapterTestOpen) return;
         var mission = activeChapter.Brief;
         pauseCode.Text = mission.Code;
-        pauseMission.Text = mission.Title;
-        ColorParagraph(pauseStory, mission.Story);
-        ColorParagraph(pauseOrders, mission.Orders);
-        ColorParagraph(pauseVictory, mission.Victory);
-        battlePauseTitle.Text = showObjectives ? "任务简报" : "指挥已暂停";
+        WriteCopy(pauseMission, mission.Title);
+        BriefParagraph(pauseStory, mission.Story, 17);
+        BriefParagraph(pauseOrders, mission.Orders, 17);
+        pauseVictory.Size = new Vector2(731, mission.Victory.Contains('\n') ? 40 : 23);
+        BriefParagraph(pauseVictory, mission.Victory, world.HighlandMission ? 14 : 16);
+        WriteCopy(battlePauseTitle, showObjectives ? "任务简报" : "指挥已暂停");
         for (int i = 0; i < rateButtons.Length; i++) SetLit(rateButtons[i], multiplier == i + 1);
     }
 
@@ -95,16 +102,21 @@ public partial class HarborGame
         diplomacyOpen = open;
         if (open)
         {
+            WriteCopy(diplomacyNote, world.HighlandMission ? "山脚五路部队各自建起基地生产，临时协同围山，仍各自保留指挥权；等各站核对完底档后，各方将按结果处置。" : world.ShimenMission
+                ? "本关为两两结盟：我方与铁轨运输卫队共守货场，北线与白石联手夺场。"
+                : world.RelayMission ? "本关只有驻站守军一支敌军。" : "本关阵营关系固定，各敌方互相敌对。");
             for (int side = 0; side < factionLabels.Length; side++)
             {
                 bool present = side < world.FactionCount;
                 factionLabels[side].Visible = factionStates[side].Visible = factionOrders[side].Visible = factionColors[side].Visible = present;
                 if (!present) continue;
-                factionLabels[side].Text = world.StoryFactionName(side);
+                WriteCopy(factionLabels[side], world.StoryFactionName(side));
                 factionLabels[side].AddThemeColorOverride("font_color", FactionInk(side));
-                factionStates[side].Text = side == 0 ? "我方" : world.HasSurrendered(side) ? "已投降" :
-                    world.Remaining(side) == 0 ? "已歼灭" : "互相敌对";
-                factionOrders[side].Text = world.StoryFactionTask(side);
+                string status = world.HasSurrendered(side) ? "已投降" : world.Remaining(side) == 0 ? "已歼灭" : null;
+                WriteCopy(factionStates[side], side == 0 ? "我方" : world.HighlandMission ? status ?? (world.Highland.Ceasefire(side) ? "已停火" : "敌方联军") : world.ShimenMission
+                    ? (world.AreAllies(0, side) ? "盟友" : "敌方联军") + (status == null ? "" : " · " + status)
+                    : status ?? "互相敌对");
+                WriteCopy(factionOrders[side], world.StoryFactionTask(side));
             }
         }
         SetPaused(open);

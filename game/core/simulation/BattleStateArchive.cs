@@ -13,12 +13,16 @@ internal static class BattleStateArchive
 {
     private const int MaxEntries = 8_000_000;
     private const int MaxDepth = 192;
+    private const byte BasinSupportExtension = 0xb3;
+    private const byte ShimenExtension = 0xb5;
     private static readonly HashSet<string> DerivedCampaignFields = new(StringComparer.Ordinal)
     {
-        "River", "trainingTerrain", "Sites",
+        "Highland", "River", "trainingTerrain", "Sites", "passBatteries", nameof(Campaign.CombatDeath),
         "grids", "terrainNavigation", "temporaryNavigationOpen", "temporaryNavigationLinks",
         "temporaryNavigationStamps", "temporaryNavigationEpoch", "navigationCosts", "navigationPrevious",
-        "navigationStamp", "navigationEpoch", "navigationHeap", "terrainCuts", "surveyGround", "wallCells", "wallTopology"
+        "navigationStamp", "navigationEpoch", "navigationHeap", "terrainCuts", "surveyGround", "wallCells", "wallTopology",
+        // Temporary radio overlays expire independently of saved restoration progress.
+        "shimenRadioFlags", "shimenRadioPending", "relayRestorationNotice", "relayRestorationNoticeUntil", "heavySupport", "<BasinStrikeReport>k__BackingField"
     };
 
     internal static void Save(Stream stream, Campaign world, object sequence)
@@ -27,6 +31,16 @@ internal static class BattleStateArchive
         var codec = new Codec(sequence.GetType(), writer, null);
         codec.Visit(typeof(Campaign), world);
         codec.Visit(sequence.GetType(), sequence);
+        writer.Write(BasinSupportExtension);
+        writer.Write(world.BasinStrikeReport);
+        codec.Visit(typeof(BasinHeavySupport), world.HeavySupport);
+        if (world.HighlandMission) codec.Visit(typeof(HighlandOperation), world.Highland);
+        if (world.ShimenMission)
+        {
+            writer.Write(ShimenExtension);
+            writer.Write(world.ShimenRadioFlags);
+            writer.Write(world.ShimenRadioPending);
+        }
     }
 
     internal static void Restore(Stream stream, Campaign world, object sequence)
@@ -34,10 +48,27 @@ internal static class BattleStateArchive
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         var codec = new Codec(sequence.GetType(), null, reader);
         if (!ReferenceEquals(codec.Visit(typeof(Campaign), world), world) ||
-            !ReferenceEquals(codec.Visit(sequence.GetType(), sequence), sequence) ||
-            reader.BaseStream.ReadByte() != -1)
+            !ReferenceEquals(codec.Visit(sequence.GetType(), sequence), sequence))
             throw new InvalidDataException("Invalid battle checkpoint.");
+        int extension = reader.BaseStream.ReadByte();
+        if (extension >= 0)
+        {
+            if (extension != BasinSupportExtension) throw new InvalidDataException("Invalid battle checkpoint extension.");
+            world.BasinStrikeReport = reader.ReadInt32();
+            world.RestoreHeavySupport((BasinHeavySupport)codec.Visit(typeof(BasinHeavySupport)));
+            if (world.HighlandMission) world.Highland = (HighlandOperation)codec.Visit(typeof(HighlandOperation));
+            if (world.ShimenMission)
+            {
+                if (reader.ReadByte() != ShimenExtension) throw new InvalidDataException("Invalid Shimen checkpoint.");
+                world.ShimenRadioFlags = reader.ReadInt32();
+                world.ShimenRadioPending = reader.ReadInt32();
+            }
+            if (reader.BaseStream.ReadByte() != -1) throw new InvalidDataException("Invalid battle checkpoint.");
+        }
         world.ResetRestoredNavigation();
+        world.RemoveRetiredRelayPost();
+        world.RetireUnusedShimenHouses();
+        world.ApplyRestoredVehicleBalance();
     }
 
     // Field types come from the game's model and the selected chapter. A save cannot nominate

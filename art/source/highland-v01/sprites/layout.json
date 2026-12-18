@@ -1,0 +1,37 @@
+{
+  "cell": 576,
+  "anchor": [
+    288,
+    396
+  ],
+  "span": 224,
+  "layerScale": {
+    "base": 2,
+    "paint": 2,
+    "shadow": 1
+  },
+  "foundation": [
+    4,
+    4
+  ],
+  "slots": [
+    {
+      "slot": "a",
+      "yaw": -115,
+      "azimuth": 250,
+      "paintFraction": 0.46678335715318037
+    },
+    {
+      "slot": "b",
+      "yaw": 125,
+      "azimuth": 10,
+      "paintFraction": 0.4873971364871971
+    },
+    {
+      "slot": "c",
+      "yaw": 5,
+      "azimuth": 130,
+      "paintFraction": 0.46139160114395256
+    }
+  ]
+}

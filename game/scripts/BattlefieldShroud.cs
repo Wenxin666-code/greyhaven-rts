@@ -10,7 +10,12 @@ internal sealed class BattlefieldShroud : IDisposable
     private int revision = -1;
     private Rect2I window;
 
-    internal BattlefieldShroud(Campaign world) => this.world = world;
+    private readonly TerrainMesh terrain;
+    internal BattlefieldShroud(Campaign world, TerrainMesh ground)
+    {
+        this.world = world;
+        terrain = world.HighlandMission ? ground : null;
+    }
 
     internal void Draw(Node2D canvas, Vector2 origin, float zoom, Rect2I requested, float strength)
     {
@@ -56,6 +61,22 @@ internal sealed class BattlefieldShroud : IDisposable
         }
         foreach (var strip in strips)
         {
+            if (terrain != null)
+            {
+                // Sweep the explored boundary along isometric columns. Sampling
+                // both edges follows the slope without filling every fog cell.
+                int w = strip.Size.X, h = strip.Size.Y;
+                Vector2 top = Project(strip.Position.X, strip.End.Y), bottom = top;
+                for (int col = 1; col <= w+h; col++)
+                {
+                    var a1 = Project(strip.Position.X+Math.Max(0,col-h),strip.End.Y-Math.Min(h,col));
+                    var b1 = Project(strip.Position.X+Math.Min(w,col),strip.End.Y-Math.Max(0,col-w));
+                    vertices.Add(top); vertices.Add(a1); vertices.Add(b1);
+                    vertices.Add(top); vertices.Add(b1); vertices.Add(bottom);
+                    top = a1; bottom = b1;
+                }
+                continue;
+            }
             var a = Project(strip.Position.X, strip.Position.Y);
             var b = Project(strip.End.X, strip.Position.Y);
             var c = Project(strip.End.X, strip.End.Y);
@@ -71,9 +92,11 @@ internal sealed class BattlefieldShroud : IDisposable
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
     }
 
-    // Visibility cells share the same plane even when the terrain under them has height.
-    private Vector2 Project(int x, int y) => TerrainMesh.Project(
-        world.FogOriginX + x * Campaign.FogSize, world.FogOriginY + y * Campaign.FogSize);
+    private Vector2 Project(int x, int y)
+    {
+        float px=world.FogOriginX+x*Campaign.FogSize, py=world.FogOriginY+y*Campaign.FogSize;
+        return TerrainMesh.Project(px,py,terrain?.HeightAt(new(px,py)) ?? 0);
+    }
 
     public void Dispose() => mesh?.Dispose();
 }

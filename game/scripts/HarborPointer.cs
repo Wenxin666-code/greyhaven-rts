@@ -50,7 +50,7 @@ public partial class HarborGame
         }
         pointerHelp.Visible = hint.Kind is PointerKind.Blocked or PointerKind.Partial && !dragStart.HasValue;
         if (!pointerHelp.Visible) return;
-        pointerText.Text = hint.Text;
+        WriteCopy(pointerText, hint.Text);
         pointerText.ClipText = true;
         Position(pointerHelp, Math.Min(view.Area.End.X - 278, position.X + 22), Math.Max(4, position.Y - 30), 272, 25);
         pointerText.Modulate = hint.Kind == PointerKind.Blocked ? new Color("#ff9c82") : Gold;
@@ -85,17 +85,19 @@ public partial class HarborGame
                 ? new(PointerKind.Select) : MoveHint(ground, PointerKind.Waypoint);
 
         if (ctrl && alt)
-            return hit?.Side == 0
+            return hit != null && world.AreAllies(0, hit.Side)
                 ? selected.Any(p => p != hit && p.Deployed && !p.T.Building) ? new(PointerKind.Escort) : new(PointerKind.Blocked, "请选其他部队进行护卫")
                 : MoveHint(ground, PointerKind.Guard);
         if (alt) return MoveHint(ForceMoveDestination(ground, hit), PointerKind.ForceMove);
         if (hit?.T.IsWall == true)
         {
             if (selected.Count == 0) return new(PointerKind.Arrow);
-            if (!ctrl && hit.Side <= 0) return new(PointerKind.Blocked, "围墙占用");
+            if (world.ShimenMission && world.AreAllies(0, hit.Side) || !ctrl && hit.Side <= 0) return new(PointerKind.Blocked, "围墙占用");
             return selected.Any(p => p.Deployed && world.CanAttackTarget(p, hit))
                 ? new(PointerKind.Attack) : new(PointerKind.Blocked, "需要能破坏围墙的武器");
         }
+        if (ctrl && !shift && world.ShimenMission && hit != null && world.AreAllies(0, hit.Side))
+            return new(PointerKind.Blocked, "友军");
         if (ctrl && !shift)
             return selected.Any(p => p.Deployed && world.Armed(p)) && world.Battlefield.Contains(ground)
                 ? new(PointerKind.Attack) : new(PointerKind.Blocked, "无法强制开火");
@@ -127,7 +129,7 @@ public partial class HarborGame
         if (hit?.Side == 0 && !(ctrl && shift)) return new(PointerKind.Select);
         if (selected.Count == 0) return new(PointerKind.Arrow);
         if (Campaign.IsRelayStation(hit)) return new(PointerKind.Blocked, "任务设施需工兵占领");
-        if (hit?.Side > 0) return selected.Any(p => p.Deployed && world.Armed(p))
+        if (hit != null && world.AreHostile(0, hit.Side)) return selected.Any(p => p.Deployed && world.Armed(p))
             ? new(PointerKind.Attack) : new(PointerKind.Blocked, "所选单位没有武器");
         if (selected.Count == 1 && selected[0].T.Building)
         {
@@ -146,5 +148,9 @@ public partial class HarborGame
             : count < units.Length ? new(PointerKind.Partial, $"部分单位可达 · {count} / {units.Length}") : new(action);
     }
 
-    private void RejectDestination() => world.Radio = "此处不可达，已保留选择与原命令，请换一个落点。";
+    private void RejectDestination()
+    {
+        world.Radio = "此处不可达，已保留选择与原命令，请换一个落点。";
+        Feedback("reject");
+    }
 }

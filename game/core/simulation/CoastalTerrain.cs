@@ -80,7 +80,8 @@ public sealed partial class RiverbendMap {
  Cell ExtensionAt(int x,int y){
   if(!coastReady||!WithinRadar(x,y))return null;
   Cell c;long key=CellKey(x,y);if(extension.TryGetValue(key,out c))return c;
-  if(IsChapterOne)c=ChapterOneGround(x,y);
+  if(IsHighland)c=HighlandGround(x,y);
+  else if(IsChapterOne)c=ChapterOneGround(x,y);
   else if(IsBasin)c=BasinGround(x,y);
   else if(IsRelay)c=RelayGround(x,y);
   else{

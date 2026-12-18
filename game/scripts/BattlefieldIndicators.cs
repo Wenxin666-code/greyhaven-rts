@@ -127,7 +127,7 @@ public partial class BattlefieldView
     {
         if (CaptionFont == null) return;
         string text = house.Side < 0 ? "中立 · 可占领" : $"{World.HouseCount(house)} / {World.HouseCapacity(house)}";
-        DrawString(CaptionFont, at + new Vector2(house.Side < 0 ? -33 : -14, 16), text,
+        DrawString(CaptionFont, at + new Vector2(house.Side < 0 ? -33 : -14, 16), GameText.Local(text),
             fontSize: 11, modulate: house.Side < 0 ? new Color("#f3eee0") : BattleArt.Faction(house.Side));
     }
 

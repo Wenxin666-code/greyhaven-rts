@@ -11,7 +11,9 @@ namespace Greyhaven {
 public sealed partial class RiverbendMap {
  public const int Columns=92,Rows=68;
  public readonly int WidthCells,HeightCells;public readonly bool IsIsland;public readonly Point[] Starts;
- public string Title {get{return IsBasin?"盆地岔口":IsRelay?"雾脊中继站":IsChapterOne?"断线之夜":IsTraining?"野外训练":IsIsland?"孤岛要塞":"河湾镇";}}
+ readonly CampaignFaction[] factions;
+ internal CampaignFaction FactionAt(int side)=>side>=0&&side<factions.Length?factions[side]:CampaignFaction.Standard;
+ public string Title {get{return IsHighland?"雾脊高地":IsShimenArrival||IsShimen?"石门货场":IsBasin?"盆地岔口":IsRelay?"雾脊中继站":IsChapterOne?"断线之夜":IsTraining?"野外训练":IsIsland?"孤岛要塞":"河湾镇";}}
  public enum Surface { Meadow,Soil,Rock,Marsh,Water,Road,Bridge,Square,Ramp,Sand }
  public sealed class Cell {public Surface Ground;public float Height;public bool Tree,Railroad,Cliff;public int Variation;}
  public sealed class House {
@@ -25,7 +27,7 @@ public sealed partial class RiverbendMap {
  public readonly List<Landmark> Labels=new List<Landmark>();
  public readonly List<Point> Ore=new List<Point>();
  public readonly Point WestStart=new Point(24,34),EastStart=new Point(73,18),SouthStart=new Point(74,52);
- internal bool IsRiverbendChapter {get{return !IsTraining&&!IsIsland&&!IsRelay&&!IsBasin;}}
+ internal bool IsRiverbendChapter {get{return !IsTraining&&!IsIsland&&!IsRelay&&!IsBasin&&!IsShimenArrival&&!IsShimen&&!IsHighland;}}
  internal const int RiverRoadTop=31,RiverRoadWidth=7,RiverExitX=119;
  internal static readonly Point RiverJunction=new Point(63,34),RiverBridgeHouse=new Point(36,28);
  internal static readonly Rectangle RiverImpound=new Rectangle(57,25,5,5);
@@ -39,13 +41,26 @@ public sealed partial class RiverbendMap {
  static double Ellipse(int x,int y,float cx,float cy,float rx,float ry){return Math.Pow((x-cx)/rx,2)+Math.Pow((y-cy)/ry,2);}
  static int Hash(int x,int y){unchecked{uint q=(uint)(x*73856093^y*19349663^71423);q^=q>>13;q*=1274126177;return (int)(q&0x7fffffff);}}
  public RiverbendMap(bool island=false):this(island,false,null){}
- RiverbendMap(bool island,bool training,IEnumerable<PointF> minerals,bool relay=false,bool chapterOne=false,bool basin=false){
+ RiverbendMap(bool island,bool training,IEnumerable<PointF> minerals,bool relay=false,bool chapterOne=false,bool basin=false,bool shimenArrival=false,bool shimen=false,bool legacyShimen=false,bool valleyShimen=false,HighlandLayout hill=HighlandLayout.None){
+  Layout=hill;
+  bool highland=IsHighland;
   IsRelay=relay;IsIsland=island;IsTraining=training||chapterOne;IsChapterOne=chapterOne;
   IsBasin=basin;
-  WidthCells=basin?BasinWidth:chapterOne?ChapterOneWidth:relay?240:training?Campaign.Width/Campaign.Tile:island?IslandColumns:Columns;
-  HeightCells=basin?BasinHeight:chapterOne?ChapterOneHeight:relay?180:training?Campaign.Height/Campaign.Tile:island?IslandRows:Rows;
+  IsShimenArrival=shimenArrival;IsShimen=shimen;LegacyShimen=legacyShimen;ValleyShimen=valleyShimen;
+  WidthCells=highland?HighlandSize:FreightYard?104:shimen?100:shimenArrival?380:basin?BasinWidth:chapterOne?ChapterOneWidth:relay?240:training?Campaign.Width/Campaign.Tile:island?IslandColumns:Columns;
+  HeightCells=highland?HighlandSize:FreightYard?104:shimen?106:shimenArrival?80:basin?BasinHeight:chapterOne?ChapterOneHeight:relay?180:training?Campaign.Height/Campaign.Tile:island?IslandRows:Rows;
   Cells=new Cell[WidthCells*HeightCells];
-  Starts=basin?BasinStarts():chapterOne?new[]{LandingBase,new Point(54,29)}:relay?new[]{RelayCell(15,82),RelayCell(84,42)}:training?new[]{new Point(6,21),new Point((int)(Campaign.EnemyHome.X/Campaign.Tile),(int)(Campaign.EnemyHome.Y/Campaign.Tile))}:island?new[]{new Point(36,30),IslandCell(320,31),IslandCell(325,104),IslandCell(316,209),IslandCell(191,213),IslandCell(163,105)}:new[]{WestStart,EastStart,SouthStart};
+  Starts=highland?HighlandStarts():shimen?ShimenStarts():shimenArrival?new[]{RelayCell(109,63)}:basin?BasinStarts():chapterOne?new[]{LandingBase,new Point(54,29)}:relay?new[]{RelayCell(15,82),RelayCell(84,42)}:training?new[]{new Point(6,21),new Point((int)(Campaign.EnemyHome.X/Campaign.Tile),(int)(Campaign.EnemyHome.Y/Campaign.Tile))}:island?new[]{new Point(36,30),IslandCell(320,31),IslandCell(325,104),IslandCell(316,209),IslandCell(191,213),IslandCell(163,105)}:new[]{WestStart,EastStart,SouthStart};
+  factions=shimenArrival?[CampaignFaction.Coalition]:
+   shimen?[CampaignFaction.Coalition,CampaignFaction.NorthLine,CampaignFaction.Mining,CampaignFaction.Transport]:
+   chapterOne?[CampaignFaction.Coalition,CampaignFaction.NorthLine]:
+   relay?[CampaignFaction.Coalition,CampaignFaction.RelayGuard]:
+   training?[CampaignFaction.Standard,CampaignFaction.Standard]:
+   highland||basin||island?[CampaignFaction.Coalition,CampaignFaction.NorthLine,CampaignFaction.Mining,CampaignFaction.Transport,CampaignFaction.LocalDefense,CampaignFaction.Frontier]:
+   [CampaignFaction.Coalition,CampaignFaction.NorthLine,CampaignFaction.Mining];
+  if(highland){GenerateHighland();return;}
+  if(shimen){if(LegacyShimen)GenerateLegacyShimen();else if(ValleyShimen)GenerateValley();else GenerateShimen();return;}
+  if(shimenArrival){GenerateShimenArrival();return;}
   if(basin){GenerateBasin();return;}
   if(chapterOne){GenerateChapterOne();return;}
   if(relay){GenerateRelay();return;}

@@ -17,12 +17,14 @@ public partial class Campaign {
    unit.Hp=Math.Min(unit.T.Hp,unit.Hp+selfHealSteps*ReferenceBalance.SelfHealAmount);
  }
  void AwardKillExperience(Piece killer,Piece victim){
-  if(killer==null||!killer.T.Trainable||killer.T.Price<=0||killer.Side<0||victim.Side<0||killer.Side==victim.Side||victim.T.Price<=0)return;
+  if(killer==null||!killer.T.Trainable||killer.T.Price<=0||!AreHostile(killer.Side,victim.Side)||victim.T.Price<=0)return;
   killer.Experience=Math.Min(ReferenceBalance.VeteranCap,killer.Experience+victim.T.Price/(killer.T.Price*ReferenceBalance.VeteranRatio));
  }
- internal void CombatKill(Piece victim,Piece killer){
+ internal void CombatKill(Piece victim,Piece killer,bool crushed=false){
+  if(ShimenMission&&killer!=null&&AreAllies(killer.Side,victim.Side))return;
+  if(victim.Carrier==null)CombatDeath?.Invoke(victim,crushed);
   if(victim.T.IsWall){Kill(victim);return;}
-  if(killer!=null)BasinOperation?.Orders.RecordLoss(victim,killer,ResistanceAsset(victim));
+  if(killer!=null)BasinOperation?.Orders.RecordLoss(victim,killer.Side,ResistanceAsset(victim));
   AwardKillExperience(killer,victim);
   // Transport passengers die with the vehicle. House occupants evacuate and
   // must not award experience until they are actually killed.

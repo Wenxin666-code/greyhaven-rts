@@ -95,6 +95,11 @@ public sealed partial class RiverbendMap {
     }
 
     Cell BasinGround(int x, int y) {
+        var native = BasinValleyGround(x, y);
+        return IsBasinPassCell(x, y) ? BasinPassGround(x, y, native) : native;
+    }
+
+    Cell BasinValleyGround(int x, int y) {
         var key = CellKey(x, y);
         int seed = Hash(x + 593, y + 211);
         bool rail = basinRails.Contains(key), road = basinRoads.Contains(key);
@@ -149,6 +154,7 @@ public sealed partial class RiverbendMap {
             FlattenBasinLot(new Rectangle(start.X - 5, start.Y - 4, 10, 8), Surface.Square);
         }
         FlattenBasinLot(new Rectangle(14, 116, 16, 10), Surface.Square);
+        FlattenBasinLot(BasinHeavySupport.ParkingLot, Surface.Square);
         for (int side = 1; side <= basinPosts.Length; side++) {
             var post = BasinPost(side);
             FlattenBasinLot(new Rectangle(post.X - 1, post.Y, 5, 4), Surface.Square);

@@ -10,6 +10,7 @@ public partial class Campaign {
  public static RectangleF Footprint(TypeInfo t,PointF pointer){
   int w=t.FoundationWidth*Tile;
   int h=t.FoundationHeight*Tile;
+  if(t.HighlandFixed)return new RectangleF(pointer.X-w*.5f,pointer.Y-h*.5f,w,h);
   return new RectangleF((float)Math.Round((pointer.X-w*.5f)/Tile)*Tile,(float)Math.Round((pointer.Y-h*.5f)/Tile)*Tile,w,h);
  }
  public static PointF Middle(RectangleF r){return new PointF(r.Left+r.Width/2,r.Top+r.Height/2);}
@@ -121,7 +122,9 @@ public partial class Campaign {
   while(far<upper){int middle=(far+upper+1)/2;if(CanLink(tracks,from,points[middle],blocks,pad))far=middle;else upper=middle-1;}
   return far;
  }
- public bool Route(Piece o,PointF dest){return PlanRoute(o,dest,null);}
+ public bool Route(Piece o,PointF dest){
+  return PlanRoute(o,dest,ShimenMission?MarchTraffic(o,dest):null);
+ }
  bool PlanRoute(Piece o,PointF dest,RectangleF[] temporary,Piece ignore=null,float padding=0){
   bool tracks=!o.T.Foot&&!o.T.Building;
   float pad=Math.Max(Clearance(o),padding);if(Blocked(dest,pad,ignore))return false;

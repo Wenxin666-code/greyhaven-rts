@@ -86,7 +86,7 @@ public partial class Campaign {
   float health=o.Hp/o.T.Hp;o.T=Info("mcv");o.Hp=Math.Max(1,health*o.T.Hp);o.Ready=1;o.Assembly=false;o.BaseTransition=false;Changed();
   var target=o.Relocation;o.Relocation=null;if(target.HasValue&&!Move(o,target.Value,false)&&o.Side==0)Radio="基地已收起，前路临时受阻，请重新指定目的地。";
  }
- public bool CanSell(Piece o){return o!=null&&o.Deployed&&o.Side==0&&o.T.Building&&!o.T.Civilian&&!o.T.IsOilDerrick&&!IsRelayStation(o);}
+ public bool CanSell(Piece o){return o!=null&&o.Deployed&&o.Side==0&&o.T.Building&&!o.T.Civilian&&!o.T.IsOilDerrick&&!o.T.HighlandFixed&&!IsRelayStation(o);}
  public bool Sell(Piece o){
   if(!CanSell(o))return false;
   if(o.T.IsWall){if(o.PaidWall)Funds[o.Side]+=o.T.Price/2;Kill(o);o.Dead=25;Radio=o.PaidWall?"围墙已出售。":"连接墙已拆除。";return true;}

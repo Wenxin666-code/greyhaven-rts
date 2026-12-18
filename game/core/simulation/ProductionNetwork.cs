@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 namespace Greyhaven {
@@ -62,7 +62,7 @@ public partial class Campaign {
  public bool SatelliteOnline(int side){return satelliteVision[side];}
  void UpdateSatellites(){for(int side=0;side<MaxFactions;side++){
   bool active=Power(side)>=0&&Live(side).Any(u=>u.T.Key=="satellite");
-  if(active!=satelliteVision[side]){satelliteVision[side]=active;if(side==0)FogRevision++;}
+  if(active!=satelliteVision[side]){satelliteVision[side]=active;if(AreAllies(0,side))FogRevision++;}
  }}
 }
 }

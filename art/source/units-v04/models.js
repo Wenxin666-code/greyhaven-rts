@@ -5,7 +5,11 @@ window.UnitMaster=(()=>{
  const T=THREE;
  const specs={squad:{foot:true,width:2.7},at:{foot:true,width:2.7},engineer:{foot:true,width:2.7},ifv:{width:7.5},arty:{width:9.2},mcv:{width:8.35},miner:{width:8.1},'miner-full':{width:8.1}};
  specs['ifv-repair']={width:7.5};
+ specs['basin-rocket']={width:9.4};
+ specs['basin-flame']={width:8.1};
  for(const spec of Object.values(specs))spec.cell=512;
+ specs['heavy-launcher']={width:11.6,cell:384};
+ specs['heavy-round']={width:5.5,cell:256,anchor:.5};
  // Shared, deterministic woven fabric; broad tailoring supplies the detail
  // at battlefield scale, while this fine grain is only visible when zoomed in.
  const fabric=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d'),im=ctx.createImageData(128,128);let seed=221;
@@ -283,6 +287,218 @@ window.UnitMaster=(()=>{
     pad(.35,.944,.15,.094,.016,.105,'dark');pad(.35,.954,.15,.066,.008,.069,'glass');
     for(const x of [-.41,-.27]){pad(x,.81,.147,.026,.068,.015,'dark');pad(x,.837,.157,.028,.022,.012,'steel');}
     pad(0,1.49,-.355,.21,.025,.014,'yellow');
+   }
+  }else if(key==='heavy-launcher'||key==='heavy-round'){
+   material('capsule',0xa5a99d,.48,.30);
+   material('nose',0x454b48,.56,.24);
+   material('warning',0xb48d47,.69,.20);
+   material('tailLamp',0x913b2c,.43,.15);
+   material('inset',0x49514e,.62,.30);
+   function missile(parent){
+    const round=new T.Group();parent.add(round);
+    function skin(profile,m){
+     const o=mesh(new T.LatheGeometry(profile.map(([r,z])=>new T.Vector2(r,z)),48),m,0,0,0,round);
+     o.rotation.x=Math.PI/2;
+    }
+    skin([[0,.48],[.34,.48],[.42,.62],[.47,.83],[.47,1.34],[.43,1.47],[.43,3.25],[.41,3.54]],'capsule');
+    skin([[.411,3.54],[.408,3.65],[.373,3.88],[.312,4.13],[.229,4.35],[.125,4.53],[.04,4.62],[0,4.64]],'nose');
+    for(const [radius,z,w,m] of [[.468,1.13,.16,'warning'],[.436,1.52,.077,'steel'],[.439,2.95,.065,'steel'],[.420,3.49,.07,'warning']])
+     cyl(radius,w,0,0,z,m,'z',round);
+    skin([[.321,.39],[.365,.39],[.391,.47],[.391,.66]],'steel');
+    mesh(new T.RingGeometry(.254,.323,32),'edge',0,0,.382,round).rotation.y=Math.PI;
+    cyl(.254,.026,0,0,.37,'dark','z',round);
+    for(let i=0;i<4;i++){
+     const finGroup=new T.Group();finGroup.rotation.z=Math.PI*(.25+i*.5);round.add(finGroup);
+     const fin=new T.Shape();
+     [[.39,.61],[.77,.68],[.76,.90],[.44,1.61],[.39,1.58]].forEach(([x,z],n)=>n?fin.lineTo(x,z):fin.moveTo(x,z));
+     fin.closePath();
+     const geom=new T.ExtrudeGeometry(fin,{depth:.041,bevelEnabled:true,bevelSegments:2,bevelSize:.016,bevelThickness:.016});
+     geom.rotateX(Math.PI/2);
+     mesh(geom,'steel',0,0,0,finGroup);
+     bevel(.04,.085,1.02,.012,.405,0,2.19,'inset',finGroup);
+     for(const z of [1.63,2.68,3.25])cyl(.027,.041,.431,0,z,'bolt','x',finGroup);
+    }
+    return round;
+   }
+   function exposeSockets(round){
+    root.userData.projectileSockets=()=>[round.localToWorld(new T.Vector3(0,0,4.64)),
+     round.localToWorld(new T.Vector3(0,0,.37))];
+   }
+   if(key==='heavy-round'){
+    const round=missile(root);round.position.z=-2.50;
+    root.userData.animate=progress=>{round.rotation.z=progress*2*Math.PI;};
+    exposeSockets(round);
+   }else{
+    // Low crew cell and slab shoulders read as one armored silhouette.
+    for(const s of [-1,1])for(const z of [-2.48,-1.41,1.16,2.25])wheel(s*1.24,z,.505);
+    body([[-3.12,1.15,.58,1.18],[-2.77,1.48,.55,1.27],[2.53,1.45,.61,1.23],[3.30,1.02,.66,1.05]],'dark');
+    body([[-3.12,1.21,1.01,1.42],[-2.75,1.47,.97,1.49],[2.52,1.50,1.02,1.59],[3.31,.98,.91,1.20]],'armor');
+    hull(2.59,.67,2.28,0,1.40,1.96,'armor',.83);
+    const glacis=bevel(1.59,.15,.99,.037,0,1.50,2.88,'inset');glacis.rotation.x=-.29;
+    const optics=bevel(1.47,.25,.31,.040,0,1.99,2.80,'dark');optics.rotation.x=-.43;
+    for(const s of [-1,1]){
+     const eye=bevel(.48,.119,.075,.019,s*.37,2.023,2.925,'glass');eye.rotation.x=-.43;
+     sidePlate([[1.03,1.51],[2.93,1.18],[2.57,1.48],[1.73,1.88],[1.12,1.84]],s*1.336,.12,'paint');
+     sidePlate([[1.27,1.87],[2.40,1.91],[2.25,2.02],[1.38,2.03]],s*1.115,.035,'inset');
+     const rim=bevel(.12,.38,1.60,.055,s*1.44,1.38,-.74,'paint');rim.rotation.z=s*.12;
+     const panel=bevel(.17,.31,1.29,.046,s*1.44,1.30,-2.35,'armor');panel.rotation.z=s*.21;
+     for(const z of [-2.83,-2.41,-1.43,-.82,.49,1.23,2.36])cyl(.038,.17,s*1.46,1.42,z,'bolt','x');
+     for(const z of [-2.48,-1.41,1.16,2.25])bevel(.71,.105,.91,.035,s*1.23,1.15,z,'inset');
+     const shoulder=bevel(.49,.11,1.40,.038,s*.84,2.02,1.77,'paint');shoulder.rotation.z=s*.11;
+     bevel(.24,.14,.04,.023,s*.93,1.22,-3.13,'tailLamp');
+     bar([s*.72,1.68,-2.32],[s*.73,2.17,-2.92],.086,.082,'steel');
+    }
+    lamps(.72,1.21,3.16);hatch(-.51,2.08,1.75,.53,.48);
+    vents(.72,1.59,.60,.56,.68);vents(-.72,1.59,.60,.56,.68);
+    bevel(1.40,.18,.62,.04,0,1.46,-2.84,'paint');
+    for(let z=-2.7;z<.75;z+=.29)box(1.22,.057,.051,0,1.53,z,'steel');
+    hull(1.80,.38,1.24,0,1.51,-2.06,'inset',.78);
+    cyl(.26,1.81,0,1.98,-2.12,'steel','x');
+
+    const arm=new T.Group();arm.position.set(0,1.99,-2.12);root.add(arm);
+    const round=missile(arm);round.position.y=.72;
+    bevel(1.78,.23,4.57,.054,0,.012,2.04,'inset',arm);
+    for(const s of [-1,1]){
+     const cheek=bevel(.29,.46,4.12,.055,s*.835,.25,2.03,'armor',arm);cheek.rotation.z=s*.18;
+     beam([s*.60,.42,.16],[s*.60,.42,4.32],.043,'edge',arm);
+     for(const z of [.58,1.00,2.03,2.98,3.80]){
+      const plating=bevel(.074,.25,.62,.029,s*.978,.31,z,'paint',arm);plating.rotation.z=s*.18;
+      cyl(.034,.088,s*1.002,.33,z,'bolt','x',arm);
+     }
+     for(const z of [.78,2.48,3.62]){
+      const bracket=bevel(.29,.26,.32,.035,s*.46,.42,z,'inset',arm);bracket.rotation.z=s*-.34;
+     }
+    }
+    for(const z of [.48,1.35,2.20,3.15,4.08])bevel(1.48,.11,.15,.026,0,.16,z,'steel',arm);
+    const supports=[];
+    for(const side of [-1,1])for(const z of [-2.39,.54]){
+     const housing=bevel(.68,.37,.51,.053,side*1.03,1.005,z,'armor');
+     const leg=bevel(.29,.68,.25,.041,side*1.43,.91,z,'steel');
+     const foot=bevel(.58,.12,.49,.034,side*1.43,.55,z,'inset');
+     supports.push({side,housing,leg,foot});
+    }
+    const rams=[-.46,.46].map(x=>{
+     const base=new T.Vector3(x,1.43,.36);
+     return {x,base,piston:cyl(.074,1,0,0,0,'edge'),jacket:cyl(.133,1,0,0,0,'steel')};
+    });
+    function pointRam(part,a,b){
+     const delta=b.clone().sub(a);
+     part.position.copy(a).addScaledVector(delta,.5);
+     part.scale.y=delta.length();
+     part.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
+    }
+    function ease(from,to,v){const t=Math.max(0,Math.min(1,(v-from)/(to-from)));return t*t*(3-2*t);}
+    root.userData.animate=(progress,empty)=>{
+     const slide=ease(0,.33,progress),drop=ease(.12,.43,progress);
+     for(const {side,housing,leg,foot} of supports){
+      housing.position.x=side*(1.03+.41*slide);
+      leg.position.x=foot.position.x=side*(1.43+.46*slide);
+      leg.position.y=.91-.51*drop;foot.position.y=.55-.49*drop;
+     }
+     arm.rotation.x=-1.12*ease(.28,1,progress);
+     round.visible=!empty;
+     for(const {x,base,piston,jacket} of rams){
+      const upper=new T.Vector3(x,.11,1.69).applyAxisAngle(new T.Vector3(1,0,0),arm.rotation.x).add(arm.position);
+      pointRam(piston,base,upper);
+      pointRam(jacket,base,base.clone().lerp(upper,.58));
+     }
+    };
+    exposeSockets(round);
+    root.userData.animate(0,false);
+   }
+  }else if(key==='basin-rocket'||key==='basin-flame'){
+   const rocket=key==='basin-rocket';
+   material('reservoir',0x8a7751,.66,.28);
+   material('tailLamp',0x994538,.48,.12);
+   material('liner',0x292d2b,.92,.06);
+   function sleeve(x,y,low,tip,r,wall,part){
+    mesh(new T.CylinderGeometry(r,r,tip-low,24,1,true),'steel',x,y,(tip+low)/2,part).rotation.x=Math.PI/2;
+    mesh(new T.RingGeometry(r-wall,r,24),'edge',x,y,tip+.003,part);
+    mesh(new T.CylinderGeometry(r-wall,r-wall,.23,24,1,true),'liner',x,y,tip-.115,part).rotation.x=-Math.PI/2;
+    cyl(r-wall,.018,x,y,tip-.23,'dark','z',part);
+    cyl(r+.016,.095,x,y,tip-.09,'armor','z',part);
+   }
+   if(rocket){
+    // The cab leads a separate six-wheel carrier. The launcher is held above
+    // the bed by a trunnion, with visible space underneath the raised rails.
+    for(const s of [-1,1])for(const z of [-1.88,-.71,1.59])wheel(s*1.02,z,.48);
+    body([[-2.48,.81,.53,1.04],[-2.15,1.07,.52,1.12],[1.86,1.08,.58,1.14],[2.53,.76,.65,1.13]],'dark');
+    body([[-2.48,1.00,.95,1.27],[-2.18,1.25,1.02,1.30],[.36,1.21,1.06,1.30],[.61,.83,1.08,1.26]],'armor');
+    body([[.40,.89,1.04,2.04],[.73,1.08,1.01,2.32],[1.63,1.08,1.01,2.28],[2.32,.88,.94,1.54],[2.53,.74,.91,1.36]],'armor');
+    body([[.72,.82,2.08,2.31],[1.60,.83,2.08,2.30],[1.94,.71,1.90,2.02]],'paint');
+    const windshield=bevel(1.53,.64,.055,.02,0,1.95,1.96,'glass');windshield.rotation.x=-.75;
+    bar([0,1.71,2.18],[0,2.18,1.75],.047,.035,'dark');
+    for(let i=0;i<5;i++)box(.51,.025,.064,0,1.26,2.08+i*.079,'steel');
+    lamps(.66,1.12,2.48);
+    vents(.60,1.32,-1.86,.48,.59);
+    hatch(.34,2.33,1.22,.49,.51);
+    for(const s of [-1,1]){
+     sidePlate([[.64,1.12],[2.22,1.11],[1.97,1.53],[.77,1.67]],s*1.065,.065,'paint');
+     sidePlate([[.74,1.74],[1.94,1.65],[1.58,2.14],[.77,2.14]],s*1.075,.024,'glass');
+     bar([s*1.10,1.66,1.40],[s*1.10,2.16,1.40],.045,.035,'armor');
+     box(.055,.052,.22,s*1.12,1.57,1.14,'steel');
+     for(const z of [-2.03,-1.26,-.49]){
+      bevel(.10,.25,.66,.021,s*1.18,1.25,z,'paint');bolts(s*1.24,1.28,z,2,.35,'x');
+     }
+     for(const z of [-1.9,-.71,1.61])bevel(.56,.12,.82,.037,s*1.0,1.054,z,'armor');
+     bevel(.23,.13,.05,.018,s*.84,1.16,-2.50,'tailLamp');
+     beam([s*.60,1.32,-1.42],[s*.84,1.97,-.70],.10,'steel');
+    }
+    cyl(.63,.18,0,1.36,-.74,'dark');
+    hull(1.43,.47,.96,0,1.43,-.76,'armor',.80);
+    cyl(.25,1.64,0,1.98,-.72,'steel','x');
+    const launcher=new T.Group();
+    launcher.position.set(0,1.99,-.82);
+    launcher.rotation.x=-.22;
+    root.add(launcher);
+    for(const s of [-1,1]){
+     for(const row of [0,.50])sleeve(s*.36,row,-1.42,1.28,.235,.057,launcher);
+     for(const z of [-.98,.46]){
+      bevel(.54,1.12,.23,.057,s*.36,.25,z,'armor',launcher);
+      bevel(.10,.80,.30,.037,s*.65,.26,z,'paint',launcher);
+      // The collars support the outer edges and leave the four mouths open.
+      for(const row of [0,.50])cyl(.25,.25,s*.36,row,z,'armor','z',launcher);
+     }
+     beam([s*.53,-.23,-1.44],[s*.53,-.23,1.12],.052,'dark',launcher);
+     box(.15,.17,.37,s*.64,.20,-.13,'edge',launcher);
+    }
+    bevel(.15,1.0,2.58,.045,0,.25,-.14,'paint',launcher);
+    root.updateMatrixWorld(true);
+    root.userData.muzzle=launcher.localToWorld(new T.Vector3(0,.25,1.29)).toArray();
+   }else{
+    // Compact tracked hull, wedge-shaped prow, and two partly inset reservoirs.
+    for(const s of [-1,1])trackPod(s*1.02,-.09,4.12,.59,.34);
+    body([[-2.13,.77,.57,1.23],[-1.76,1.03,.58,1.43],[.58,1.08,.63,1.43],[1.70,.85,.62,1.31],[2.17,.62,.71,.98]],'armor');
+    hull(1.91,.52,1.75,0,1.24,.74,'paint',.72);
+    const prow=bevel(1.44,.12,.91,.043,0,1.37,1.56,'edge');prow.rotation.x=-.27;
+    hatch(-.43,1.78,.66,.57,.62);
+    bevel(.42,.14,.19,.034,-.43,1.77,1.11,'dark');
+    bevel(.33,.062,.045,.014,-.43,1.81,1.22,'glass');
+    vents(0,1.47,-.35,.41,.73);
+    lamps(.65,1.13,1.92);
+    for(const s of [-1,1]){
+     const x=s*.60;
+     cyl(.345,1.44,x,1.63,-1.1,'reservoir','z');
+     cyl(.29,.12,x,1.63,-1.86,'armor','z');
+     cyl(.23,.14,x,1.63,-.33,'armor','z');
+     for(const z of [-1.55,-.67]){
+      cyl(.36,.16,x,1.63,z,'steel','z');
+      bevel(.19,.31,.24,.04,s*.91,1.60,z,'armor');
+      cyl(.035,.10,s*.92,1.79,z,'bolt');
+     }
+     sidePlate([[-2.04,1.18],[-1.70,1.05],[.26,1.10],[.57,1.29],[-.28,1.45],[-1.98,1.49]],s*1.23,.075,'paint');
+     for(const z of [-1.58,-.98,-.40])bolts(s*1.29,1.29,z,2,.25,'x');
+     bar([s*.30,1.99,-1.95],[s*.87,1.99,-1.95],.071,.067,'steel');
+     bar([s*.87,1.99,-1.95],[s*.96,1.48,-1.43],.095,.083,'armor');
+     tube([[s*.53,1.90,-.56],[s*.51,2.01,-.25],[s*.26,1.73,.06],[.27,1.63,.31]],.057,'dark');
+     bevel(.18,.13,.05,.016,s*.78,1.19,-2.15,'tailLamp');
+    }
+    cyl(.36,.20,.28,1.62,.73,'steel');
+    hull(.92,.37,.89,.28,1.71,.76,'armor',.76);
+    bevel(.45,.25,.58,.042,.28,1.87,1.13,'paint');
+    sleeve(.28,1.87,1.18,2.02,.127,.033,root);
+    for(const s of [-1,1])beam([.28+s*.11,1.82,1.40],[.28+s*.088,1.82,1.92],.024,'edge');
+    root.userData.muzzle=[.28,1.87,2.024];
    }
   }else if(key==='ifv'||key==='ifv-repair'){
    for(const s of [-1,1])for(const z of [-1.65,-.59,.47,1.53])wheel(s*1.12,z,.47);

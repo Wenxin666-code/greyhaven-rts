@@ -69,7 +69,7 @@ public partial class HarborGame
         foreach (var pair in bindings) draftBindings[pair.Key] = pair.Value;
         keyboardPage = 0;
         keyboardOpen = true;
-        keyHelp.Text = "数字编组和鼠标组合键沿用战场控制。";
+        WriteCopy(keyHelp, "数字编组和鼠标组合键沿用战场控制。");
         RefreshKeyBindings();
         RefreshPausePanels();
     }
@@ -88,8 +88,8 @@ public partial class HarborGame
         {
             var spec = ConfigurableKeys[keyboardPage * keyboardRows.Length + i];
             var key = draftBindings[spec.Key];
-            keyboardNames[i].Text = spec.Name;
-            keyboardRows[i].Text = capturingKey == spec.Key ? "请按键…" : key == Key.None ? "未分配" : OS.GetKeycodeString(key);
+            WriteCopy(keyboardNames[i], spec.Name);
+            WriteCopy(keyboardRows[i], capturingKey == spec.Key ? "请按键…" : key == Key.None ? "未分配" : OS.GetKeycodeString(key));
             SetLit(keyboardRows[i], capturingKey == spec.Key);
         }
     }
@@ -109,14 +109,14 @@ public partial class HarborGame
         if (capturingKey == Key.None) return;
         var key = evt.PhysicalKeycode;
         if (key != Key.Backspace && (!IsAvailableKey(key) || evt.ShiftPressed || evt.CtrlPressed || evt.AltPressed || evt.MetaPressed)) return;
-        keyHelp.Text = "数字编组和鼠标组合键沿用战场控制。";
+        WriteCopy(keyHelp, "数字编组和鼠标组合键沿用战场控制。");
         if (key != Key.Backspace)
         {
             var conflict = ConfigurableKeys.FirstOrDefault(spec => spec.Key != capturingKey && draftBindings[spec.Key] == key);
             if (conflict.Key != Key.None)
             {
                 draftBindings[conflict.Key] = Key.None;
-                keyHelp.Text = $"已解除「{conflict.Name}」的旧绑定。";
+                WriteCopy(keyHelp, $"已解除「{conflict.Name}」的旧绑定。");
             }
         }
         draftBindings[capturingKey] = key == Key.Backspace ? Key.None : key;
@@ -126,14 +126,15 @@ public partial class HarborGame
 
     private void SaveKeyBindings()
     {
-        using var stored = new ConfigFile();
-        foreach (var pair in draftBindings) stored.SetValue("bindings", pair.Key.ToString(), (long)pair.Value);
-        if (stored.Save(BindingsPath) != Error.Ok)
+        var previous = new Dictionary<Key, Key>(bindings);
+        foreach (var pair in draftBindings) bindings[pair.Key] = pair.Value;
+        if (SaveControlsConfig() != Error.Ok)
         {
-            keyHelp.Text = "无法保存按键设置。";
+            foreach (var pair in previous) bindings[pair.Key] = pair.Value;
+            WriteCopy(keyHelp, "无法保存按键设置。");
             return;
         }
-        foreach (var pair in draftBindings) bindings[pair.Key] = pair.Value;
+        if (settingsStatus != null && !started) WriteCopy(settingsStatus, "快捷键设置已保存。");
         CloseKeyboard();
     }
 

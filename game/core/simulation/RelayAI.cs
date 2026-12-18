@@ -26,6 +26,36 @@ public partial class Campaign {
  bool relayAidMobilized;
  public int RelayCounterattacks {get;private set;}
 
+ bool RelayRetaking(int side)=>RelayMission&&side==1&&RelayStation!=null&&RelayStation.Side!=side;
+
+ void MobilizeRelayCamp(int side){
+  if(!RelayRetaking(side))return;
+  // Refund unfinished defensive/expansion work. Essential production can still
+  // be rebuilt, but every other credit is available to the combat queues.
+  for(int category=0;category<2;category++){
+   var job=Construction(side,category);if(job==null)continue;
+   bool essential=category==0&&(job.Type.Key=="power"?Power(side)<10:
+    (job.Type.Key=="refinery"||job.Type.Key=="barracks"||job.Type.Key=="factory")&&AiCount(side,job.Type.Key)==0);
+   if(essential)continue;
+   job.Paused=true;HoldConstruction(job.Type,side);
+  }
+  foreach(var unit in Live(side)){
+   unit.Repairing=false;
+   if(unit.T.Key=="factory"||unit.T.Key=="barracks")unit.ProductionPaused=false;
+   if(unit.T.Key=="factory"&&unit.Queue.Any(t=>t.Key=="miner"||t.Key=="mcv")){
+    if(unit.Queue.Peek().Key=="miner"||unit.Queue.Peek().Key=="mcv"){
+     Funds[side]+=unit.WorkPaid;unit.Work=0;unit.WorkPaid=0;
+    }
+    var combat=unit.Queue.Where(t=>t.Key!="miner"&&t.Key!="mcv").ToArray();
+    unit.Queue.Clear();foreach(var type in combat)unit.Queue.Enqueue(type);
+   }
+   if(!unit.T.Building&&Armed(unit)&&unit.GuardHome.HasValue){CancelAiMove(unit);Halt(unit);}
+  }
+  relayReserve.Clear();
+  relayForward.Clear();
+  Brain(side).Rally=RelayStagingPoint();
+ }
+
  bool RelayAssigned(Piece unit){
   return unit==relayCarrier||relayReserve.Contains(unit)||relayWings.Any(wing=>wing.Units.Contains(unit));
  }
@@ -36,7 +66,7 @@ public partial class Campaign {
 
  int RelayRecruitSlots(){
   // One wave can advance while its replacement gathers. The support order
-  // adds a second assault slot and funds its replacements independently.
+  // increases the replacement pool once its armored convoy has arrived.
   int formingTeams=RelaySupportGranted&&RelayStation.Side!=1?3:2;
   return RelayWingSize*formingTeams;
  }
@@ -82,7 +112,7 @@ public partial class Campaign {
 
  bool RelayApproach(Piece leader,PointF? skip,out PointF approach){
   var p=RelayStation.P;
-  var candidates=new[]{new PointF(p.X+7*Tile,p.Y+2*Tile),new PointF(p.X,p.Y+7*Tile),new PointF(p.X-7*Tile,p.Y),new PointF(p.X,p.Y-7*Tile)};
+  var candidates=new[]{new PointF(p.X+4.5f*Tile,p.Y+2*Tile),new PointF(p.X,p.Y+4.5f*Tile),new PointF(p.X-4.5f*Tile,p.Y),new PointF(p.X,p.Y-4.5f*Tile)};
   foreach(var point in candidates.Select(AiOpenPoint).Distinct().OrderBy(g=>Dist(leader.P,g))){
    if(skip.HasValue&&Dist(point,skip.Value)<2*Tile)continue;
    if(CanMoveTo(leader,point)){approach=point;return true;}
@@ -92,11 +122,10 @@ public partial class Campaign {
  }
 
  void LaunchRelayWing(int side){
-  int limit=RelaySupportGranted?AssaultTeamLimit:1;
-  if(Time<relayLaunchAt||relayWings.Count(existing=>!existing.Returning)>=limit)return;
+  if(Time<relayLaunchAt)return;
   relayLaunchAt=Time+6;
-  var ranked=RelayAvailable(side).OrderBy(u=>Dist(u.P,RelayStation.P)/ReferenceBalance.Speed(u)).ToArray();
-  if(ranked.Length<4)return;
+  var ranked=RelayAvailable(side).Where(u=>!aiMovesPending.Contains(u)).OrderBy(u=>Dist(u.P,RelayStation.P)/ReferenceBalance.Speed(u)).ToArray();
+  if(ranked.Length==0)return;
   PointF approach;
   if(!RelayApproach(ranked[0],null,out approach))return;
   var units=ranked.Take(RelayWingSize).ToArray();
@@ -105,7 +134,7 @@ public partial class Campaign {
   var wing=new RelayWing{Units=units,Approach=approach,InitialCount=units.Length,OrderedAt=Time,ProgressAt=Time,BestDistance=float.MaxValue};
   relayWings.Add(wing);
   RelayCounterattacks++;
-  relayLaunchAt=Time+(RelaySupportGranted?22:32);
+  relayLaunchAt=Time+6;
  }
 
  void UpdateRelayWings(int side,Piece[] stationDefenders){
@@ -113,8 +142,11 @@ public partial class Campaign {
    wing.Units=wing.Units.Where(u=>u.Deployed&&u.Side==side&&u.Entering==null).ToArray();
    if(wing.Units.Length==0){relayWings.Remove(wing);continue;}
    if(wing.Returning){
-    if(Time-wing.OrderedAt>=100||wing.Units.All(u=>Dist(u.P,wing.Approach)<8*Tile))relayWings.Remove(wing);
-    continue;
+    // Existing checkpoints may contain a withdrawing wave from the old AI.
+    // Once the station is lost, commit its survivors to the counterattack too.
+    wing.Returning=false;wing.ProgressAt=Time;wing.BestDistance=float.MaxValue;
+    if(RelayApproach(wing.Units[0],null,out var entry))wing.Approach=entry;
+    QueueAiMarch(wing.Units,wing.Approach,true,true,true);
    }
 
    foreach(var unit in wing.Units.Where(u=>Dist(u.P,RelayStation.P)<19*Tile&&(u.Target==null||!u.Target.Alive))){
@@ -128,17 +160,23 @@ public partial class Campaign {
     wing.BestDistance=distance;
     wing.ProgressAt=Time;
    }
-   bool depleted=wing.Units.Length<=wing.InitialCount/2&&Time-wing.OrderedAt>6;
-   if(!depleted&&Time-wing.ProgressAt<RelayWingStallSeconds)continue;
+   var idle=wing.Units.Where(u=>u.Target==null&&!aiMovesPending.Contains(u)&&
+    (u.Path.Count==0&&Dist(u.P,wing.Approach)>2*Tile||u.NoProgressFor>8)).ToArray();
+   if(idle.Length>0&&Time-wing.OrderedAt>=6){
+    QueueAiMarch(idle,wing.Approach,true,true,true);wing.OrderedAt=Time;
+   }
+   if(Time-wing.ProgressAt<RelayWingStallSeconds)continue;
    PointF alternate;
-   if(!depleted&&!wing.Rerouted&&RelayApproach(wing.Units.OrderBy(u=>Dist(u.P,RelayStation.P)).First(),wing.Approach,out alternate)){
+   if(!wing.Rerouted&&RelayApproach(wing.Units.OrderBy(u=>Dist(u.P,RelayStation.P)).First(),wing.Approach,out alternate)){
     foreach(var unit in wing.Units)Halt(unit);
     wing.Rerouted=true;wing.Approach=alternate;wing.ProgressAt=Time;wing.BestDistance=float.MaxValue;
     QueueAiMarch(wing.Units,alternate,true,true,true);
    }else{
-    foreach(var unit in wing.Units)Halt(unit);
-    wing.Returning=true;wing.OrderedAt=Time;wing.Approach=Brain(side).Rally;
-    QueueAiMarch(wing.Units,wing.Approach,false,true,true);
+    // Losses do not send the surviving armor back down the mountain.
+    // Keep engaging, and retry a blocked approach without reserving new troops.
+    var moving=wing.Units.Where(u=>u.Target==null).ToArray();
+    QueueAiMarch(moving,wing.Approach,true,true,true);
+    wing.ProgressAt=Time;
    }
   }
  }
@@ -198,8 +236,8 @@ public partial class Campaign {
   relayDecisionAt=Time+1;
   var known=AiKnown(side);
   RetreatAiMiners(side,Brain(side),known);
-  MaintainRelayGuard(side,known);
   bool retake=RelayStation.Side!=side;
+  if(retake)MobilizeRelayCamp(side);else MaintainRelayGuard(side,known);
   var defenders=known.Where(e=>e.T.Hit>0&&Dist(e.P,RelayStation.P)<ReferenceBalance.Range(e)+5*Tile).ToArray();
   MoveRelayEngineer(side,retake,defenders);
   if(!retake){
@@ -223,7 +261,6 @@ public partial class Campaign {
    }
    return;
   }
-  StageRelayVehicles(side);
   if(RelaySupportGranted&&!relayAidMobilized){relayAidMobilized=true;relayLaunchAt=Time;}
   UpdateRelayWings(side,defenders);
   LaunchRelayWing(side);

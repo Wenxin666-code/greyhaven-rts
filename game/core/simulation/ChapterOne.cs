@@ -140,6 +140,19 @@ internal sealed class HarborOperation {
         }
     }
 
+    internal void ShowRestoredTraffic(float seconds)
+    {
+        int index = 0;
+        foreach (var truck in throughTraffic.Concat(quayTraffic))
+        {
+            truck.Cargo = ReferenceBalance.MinerStorage;
+            truck.P = RiverbendMap.PortPoint(68 + index++*5.6f - 2.28f*seconds, 30.1f);
+            truck.Turn = truck.TurretTurn = truck.Dir = 12;
+            truck.Travel = seconds * 2.28f * Campaign.Tile;
+            truck.MovedAt = battle.VisualTime;
+        }
+    }
+
     internal static float Blend(float a, float b, float t) {
         t = Math.Max(0, Math.Min(1, t));
         t = t * t * (3 - 2 * t);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 using System.Collections.Generic;
@@ -18,8 +18,9 @@ public partial class Campaign {
  // The relay briefing supplies one local deposit to both starting factions.
  // This is map intelligence, not a larger unit sight radius or a global ore scan.
  void RevealStartingOre(){
-  if(!RelayMission)return;
+  if(!RelayMission&&!ShimenMission&&!HighlandMission)return;
   for(int side=0;side<FactionCount;side++){
+   if(HighlandMission && side==0 && River.MountainPass)continue;
    var closest=Ore.OrderBy(p=>Dist(p.P,Home(side))).FirstOrDefault();if(closest==null)continue;
    foreach(var patch in Ore.Where(p=>Dist(p.P,closest.P)<=2*Tile)){
     int x=FogColumn(patch.P.X),y=FogRow(patch.P.Y);
@@ -99,7 +100,7 @@ public partial class Campaign {
    // search. Moving traffic is only sampled nearby, avoiding a stale long wall.
    if(include!=null ? !include(u) : u.Path.Count>0&&Dist(truck.P,u.P)>140&&Dist(destination,u.P)>90)continue;
    float gap=Math.Max(Math.Abs(truck.P.X-u.P.X),Math.Abs(truck.P.Y-u.P.Y));
-   float pad=Math.Min(gap-.25f,truck.T.TrafficRadius+u.T.TrafficRadius+1);
+   float pad=Math.Min(gap-.25f,AlliedVehicleAndFoot(truck,u)?AlliedFootGap:truck.T.TrafficRadius+u.T.TrafficRadius+1);
    if(pad>0)blocks.Add(new RectangleF(u.P.X-pad,u.P.Y-pad,2*pad,2*pad));
   }return blocks.Count==0?null:blocks.ToArray();
  }

@@ -29,15 +29,19 @@ internal sealed class BasinOrderCustody {
     internal int ReadCount { get; private set; }
     internal int UnreadCount => unread.Count;
     internal (int Document, int From) Current => unread.Peek();
+    internal bool HasRead(int document) =>
+        !files.Any(list => list.Contains(document)) && !unread.Any(item => item.Document == document);
+    internal bool IsConflictPair => unread.Count > 0 &&
+        ((Current.Document == 1 && HasRead(2)) || (Current.Document == 2 && HasRead(1)));
 
     internal BasinOrderCustody() {
         for (int side = 1; side < files.Length; side++) files[side].Add(side);
     }
 
-    internal void RecordLoss(Piece victim, Piece killer, bool military) {
-        if (victim.Side <= 0 || killer.Side < 0 || killer.Side == victim.Side) return;
-        lastKiller[victim.Side] = killer.Side;
-        if (military) lastMilitaryLoss[victim.Side] = killer.Side;
+    internal void RecordLoss(Piece victim, int victor, bool military) {
+        if (victim.Side <= 0 || victor < 0 || victor == victim.Side) return;
+        lastKiller[victim.Side] = victor;
+        if (military) lastMilitaryLoss[victim.Side] = victor;
     }
 
     internal void Collect(Campaign world) {

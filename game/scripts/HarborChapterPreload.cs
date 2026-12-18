@@ -40,6 +40,18 @@ public partial class HarborGame
             }
             cameras.Add(entryCamera);
 
+            if (world.HighlandMission)
+            {
+                // Decode the recoil atlas behind the existing loading screen.
+                for (int frame = 0; frame <= 5; ++frame)
+                {
+                    view.Art.Static($"highland-{frame}.png");
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+                for (int site = 0; site < 3; ++site)
+                    view.Art.Static($"highland-build-{site}.png");
+                view.Art.Static("highland-fx.png");
+            }
             progress.MaxValue = cameras.Count + 1;
             progress.Value = 1;
             foreach (Point camera in cameras)
@@ -82,7 +94,7 @@ public partial class HarborGame
         status.SetAnchorAndOffset(Side.Top, 1, -112);
         status.AddThemeConstantOverride("separation", 11);
 
-        var label = new Label { Text = "正在准备关卡…", HorizontalAlignment = HorizontalAlignment.Center };
+        var label = new Label { Text = GameText.Local("正在准备关卡…"), HorizontalAlignment = HorizontalAlignment.Center };
         status.AddChild(label);
         label.AddThemeFontSizeOverride("font_size", 20);
 

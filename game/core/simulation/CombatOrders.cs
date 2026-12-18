@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 
@@ -10,7 +10,16 @@ public partial class Campaign {
  }
  public static float TargetDistance(Piece unit,Piece target){return Dist(unit.P,TargetPoint(unit.P,target));}
  static bool Targetable(Piece e){return e.Alive&&e.Carrier==null&&(e.Ready>=1||e.T.Building);}
- static bool HostileTo(Piece unit,Piece target){return target.Side>=0&&target.Side!=unit.Side;}
+ bool HostileTo(Piece unit,Piece target){return AreHostile(unit.Side,target.Side);}
+ bool InRocketFootprint(PointF point,Piece unit){
+  float reach=ReferenceBalance.WRocketSalvo.Spread;
+  var impact=TargetPoint(point,unit);
+  return Math.Abs(impact.X-point.X)<reach&&Math.Abs(impact.Y-point.Y)<reach&&Dist(point,impact)<reach;
+ }
+ bool RocketSalvoClear(Piece launcher,PointF point)=>!Units.Any(unit=>
+  unit!=launcher&&AreAllies(unit.Side,launcher.Side)&&Targetable(unit)&&!unit.T.IsWall&&InRocketFootprint(point,unit));
+ int FlameTargetPriority(Piece target)=>target.T.Garrison&&HouseCount(target)>0?3:target.T.Foot?2:
+  !target.T.Building&&target.T.Armor==ArmorKind.Light?1:0;
  WeaponProfile ThreatWeapon(Piece target){
   var weapon=ReferenceBalance.Weapon(target);
   if(weapon!=null||!target.T.Garrison)return weapon;
@@ -20,6 +29,7 @@ public partial class Campaign {
  }
  bool CanAutoTarget(Piece unit,Piece target){
   if(target.T.IsWall||!HostileTo(unit,target)||!Targetable(target)||!UsefulTarget(unit,target)||IsRelayStation(target))return false;
+  if(unit.T.Key==FactionVehicles.RocketCarrier&&!RocketSalvoClear(unit,TargetPoint(unit.P,target)))return false;
   // Player-controlled units passively acquire buildings that can fight.
   return unit.Side!=0||!target.T.Building||ThreatWeapon(target)!=null;
  }
@@ -31,8 +41,14 @@ public partial class Campaign {
   if(target.Target==unit)opposingEffect=-opposingEffect;
   float healthRatio=target.Hp/target.T.Hp;
   float priority=target.T.RuleId is "ENGINEER" or "FV" or "AMCV" or "GASPYSAT"?specialThreat:0;
+  if(unit.T.Key==FactionVehicles.FlameCarrier)priority+=160*FlameTargetPriority(target);
+  if(unit.T.Key==FactionVehicles.RocketCarrier){
+   var aim=TargetPoint(unit.P,target);
+   priority+=Units.Where(u=>u!=target&&HostileTo(unit,u)&&Targetable(u)&&!u.T.IsWall&&
+    InRocketFootprint(aim,u)&&VisibleTo(unit.Side,u)).Sum(u=>u.T.Foot?140:70);
+  }
   if(unit.Side>=0&&brains[unit.Side]?.Opponent==target.Side)priority+=enemyHouseBonus;
-  int distanceBeyondRange=Math.Max(0,(int)(Dist(unit.P,target.P)/Tile)-(int)(weapon.Range/Tile));
+  int distanceBeyondRange=Math.Max(0,(int)(Dist(unit.P,target.P)/Tile)-(int)(CombatRange(unit)/Tile));
   return effectiveness*(weapon.Verses[(int)target.T.Armor]+opposingEffect)
    +health*healthRatio+priority-distancePenalty*distanceBeyondRange;
  }
@@ -44,9 +60,10 @@ public partial class Campaign {
   Piece best=null;float bestScore=float.NegativeInfinity,bestDistance=float.MaxValue;
   foreach(var e in Units){
    float extent=firingExtent+(e.T.Building?Math.Max(e.T.FoundationWidth,e.T.FoundationHeight)*Tile*.5f:0);
-   if(Math.Abs(e.P.X-o.P.X)>range+extent||Math.Abs(e.P.Y-o.P.Y)>range+extent)continue;
+   if(Math.Abs(e.P.X-o.P.X)>range+extent+RangeEpsilon||Math.Abs(e.P.Y-o.P.Y)>range+extent+RangeEpsilon)continue;
    float distance=WeaponDistance(o,e);
-   if(distance>range||distance<weapon.MinimumRange||!VisibleTo(o.Side,e)||!GuardAllows(o,e)||!CanAutoTarget(o,e))continue;
+   if(!WithinRange(distance,weapon.MinimumRange,range)||!VisibleTo(o.Side,e)||!GuardAllows(o,e)||!CanAutoTarget(o,e))continue;
+   if(HighlandMission&&!HighlandLine(o,e))continue;
    float score=TargetThreat(o,e,weapon);
    if(score>bestScore||score==bestScore&&distance<bestDistance){
     best=e;bestScore=score;bestDistance=distance;
@@ -64,7 +81,7 @@ public partial class Campaign {
   o.ResumeMarch=false;
  }
  void OnIncomingFire(Piece defender,Piece attacker){
-  if(!HostileTo(defender,attacker))return;
+  if(!HostileTo(defender,attacker)||HighlandMission&&defender.Side>0&&!HighlandLine(defender,attacker))return;
   if(defender.Path.Count>0&&!defender.Advancing&&!defender.GuardHome.HasValue)return;
   if(defender.GuardReturning||defender.GuardTravelling||!GuardAllows(defender,attacker))return;
   if(!defender.Deployed||defender.FirePoint.HasValue||defender.Contact==ContactOrder.Directed)return;
@@ -76,7 +93,7 @@ public partial class Campaign {
    return;
   }
   if(weapon.Verses[(int)attacker.T.Armor]<=.01f)return;
-  if((defender.T.Building||defender.Entrenched)&&TargetDistance(defender,attacker)>ReferenceBalance.Range(defender))return;
+  if((defender.T.Building||defender.Entrenched)&&!CanShootAt(defender,attacker))return;
   if(defender.Target!=null&&Targetable(defender.Target)&&HostileTo(defender,defender.Target)&&
      TargetThreat(defender,defender.Target,weapon)>TargetThreat(defender,attacker,weapon))return;
   if(defender.Target==attacker){defender.LastContact=attacker.P;defender.Contact=ContactOrder.ReturnFire;return;}
@@ -86,7 +103,9 @@ public partial class Campaign {
  // Close-range firing and genuinely blocked paths keep their original checks.
  bool ChaseRouteNeedsUpdate(Piece unit,Piece target){
   if(unit.Path.Count==0||unit.StalledFor>.4f||unit.NoProgressFor>.6f)return true;
-  float drift=Dist(unit.Path.Last(),TargetPoint(unit.Path.Last(),target));if(drift<=ReferenceBalance.Range(unit)&&drift>=MinimumRange(unit))return false;
+  var end=unit.Path.Last();
+  float drift=Dist(end,TargetPoint(end,target));
+  if(drift<=CombatRange(unit)&&drift>=MinimumRange(unit))return HighlandMission&&!HighlandLineFrom(unit,end,target);
   float distance=0,limit=Math.Max(12*Tile,ReferenceBalance.Range(unit)*4);var from=unit.P;
   foreach(var point in unit.Path){distance+=Dist(from,point);from=point;if(distance>limit)break;}
   return drift<MinimumRange(unit)||drift>ReferenceBalance.Range(unit)+(distance>limit?4*Tile:0);
@@ -96,6 +115,11 @@ public partial class Campaign {
    float heading=Bearing(o.P,point);
    RotateToward(ref o.TurretTurn,heading,dt);
    return o.TurretTurn==heading;
+  }
+  if(o.T.Key is FactionVehicles.RocketCarrier or FactionVehicles.FlameCarrier){
+   float heading=Bearing(o.P,point);
+   TurnToward(o,heading,dt);
+   return o.Turn==heading;
   }
   if(!o.T.Building)Face(o,point,dt);
   return true;
@@ -116,6 +140,7 @@ public partial class Campaign {
  }
  bool FightContact(Piece o,float dt){
   o.ScanIn-=dt;if(ChangingStance(o))return true;
+  if(o.T.Key==FactionVehicles.RocketCarrier&&o.BurstRemaining>0){Face(o,o.BurstPoint,dt);return true;}
   bool travelling=o.Target==null&&o.Path.Count>0&&!o.Advancing;
   if(travelling||o.GuardReturning){
    if(o.T.Key=="tank"){
@@ -128,9 +153,10 @@ public partial class Campaign {
   var e=o.Target;
   if(e!=null){
    bool visible=VisibleTo(o.Side,e);
-   if(!Targetable(e)||(!visible&&o.Contact!=ContactOrder.ReturnFire)||
+   if(!Targetable(e)||(ShimenMission||HighlandMission)&&!CanAttackTarget(o,e)||(!visible&&o.Contact!=ContactOrder.ReturnFire)||
       (o.Contact!=ContactOrder.Directed&&(!HostileTo(o,e)||!GuardAllows(o,e)))||
-      (o.Contact==ContactOrder.Automatic&&(!CanAutoTarget(o,e)||TargetDistance(o,e)>ScanRange(o)))){EndContact(o);e=null;}
+      (o.Contact!=ContactOrder.Directed && (o.Entrenched||o.T.Building) && (!visible||!CanShootAt(o,e)))||
+      (o.Contact==ContactOrder.Automatic&&(!CanAutoTarget(o,e)||!WithinRange(WeaponDistance(o,e),MinimumRange(o),ScanRange(o))))){EndContact(o);e=null;}
   }
   if(e==null&&!o.GuardReturning&&o.ScanIn<=0){
    o.ScanIn=.18f;var found=FindContact(o,ScanRange(o));

@@ -26,7 +26,7 @@ public partial class HarborGame
             commandsOpen = !commandsOpen;
             UpdateInterface();
         });
-        collapseCommands.TooltipText = "收起或展开快捷指令";
+        Tip(collapseCommands, "收起或展开快捷指令");
         commandActions = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Position = new Vector2(35, 4) };
         commandBar.AddChild(commandActions);
         teamOne = AddCommand(0, "1", "编组 1 · 左键创建或召回，右键清除", () => ClickGroup(1), 1);
@@ -62,7 +62,7 @@ public partial class HarborGame
             action();
             UpdateInterface();
         }, 17, compact: true);
-        button.TooltipText = hint;
+        Tip(button, hint);
         if (group == 0)
         {
             var graphic = new TextureRect
@@ -78,7 +78,7 @@ public partial class HarborGame
             button.GuiInput += input =>
             {
                 if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) return;
-                groups.Remove(group);
+                if (groups.Remove(group)) Feedback("cancel");
                 button.AcceptEvent();
                 UpdateInterface();
             };
@@ -119,15 +119,17 @@ public partial class HarborGame
     private void SaveGroup(int number)
     {
         var units = selected.Where(IsMobile).ToArray();
-        if (units.Length == 0) return;
+        if (units.Length == 0) { Feedback("reject"); return; }
         foreach (int other in groups.Keys.ToArray())
             groups[other] = groups[other].Except(units).ToArray();
         groups[number] = units;
+        Feedback("group");
     }
 
     private void RecallGroup(int number, bool add, bool center)
     {
-        if (!HasGroup(number)) return;
+        if (!HasGroup(number)) { Feedback("reject"); return; }
+        Feedback("select");
         var ready = groups[number].Where(p => p.Deployed).ToArray();
         if (!center)
         {
@@ -147,12 +149,15 @@ public partial class HarborGame
 
     private void DeploySelection()
     {
-        foreach (var unit in selected.Where(CanDeployFromBar).ToArray()) Deploy(unit);
+        bool any = false;
+        foreach (var unit in selected.Where(CanDeployFromBar).ToArray()) any |= Deploy(unit);
+        Feedback(any ? "deploy" : "reject");
     }
 
     private void GuardSelection()
     {
         foreach (var unit in selected.Where(IsMobile)) world.Guard(unit);
+        Feedback(selected.Any(IsMobile) ? "stop" : "reject");
         world.Radio = "警戒此处：迎敌后返回驻守位置。";
     }
 
@@ -166,6 +171,7 @@ public partial class HarborGame
             view.SelectedBeacon = selectedBeacon;
             beaconMode = false;
             world.Radio = "战场标记已放置。";
+            Feedback("group");
             return true;
         }
         if (!PlanningRoute)
@@ -191,6 +197,7 @@ public partial class HarborGame
         }
         var movers = selected.Where(unit => world.CanMoveTo(unit, ground)).ToArray();
         if (movers.Length == 0) RejectDestination();
+        else Feedback("select");
         foreach (var unit in movers)
         {
             if (!plannedRoutes.TryGetValue(unit, out var points))
@@ -208,6 +215,7 @@ public partial class HarborGame
         int queued = plannedRoutes.Count(pair => world.SetWaypoints(pair.Key, pair.Value.ToArray(),
             plannedLoops.ContainsKey(pair.Key), plannedLoops.GetValueOrDefault(pair.Key)));
         world.Radio = queued > 0 ? $"已派出 {queued} 个单位执行规划路线。" : "没有可执行的路径点，保留原命令。";
+        Feedback(queued > 0 ? "move" : "reject");
         routePinned = routeHeld = false;
         plannedRoutes.Clear();
         plannedLoops.Clear();

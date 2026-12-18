@@ -9,7 +9,7 @@ public partial class Campaign {
  public int MapHeight {get{return River==null?Height:River.HeightCells*Tile;}}
  static readonly RectangleF[] EmptyTerrain=new RectangleF[0];
  RectangleF[] MapRoads {get{return River==null?Roads:EmptyTerrain;}}
- RectangleF[] MapWalls {get{return HarborOperation!=null?HarborOperation.Barriers:River==null?YardWalls:BasinOperation?.Freight.DepotBarriers??EmptyTerrain;}}
+ RectangleF[] MapWalls {get{return HarborOperation!=null?HarborOperation.Barriers:River==null?YardWalls:BasinOperation?.Freight.DepotBarriers??River.YardBarriers;}}
  public PointF Home(int side){if(River==null)return side==0?new PointF(152,514):EnemyHome;var p=River.Starts[side];return new PointF((p.X+.5f)*Tile,(p.Y+.5f)*Tile);}
  void SetupRiverbend(){
   if(RelayMission){SetupRelayMission();return;}
@@ -26,7 +26,8 @@ public partial class Campaign {
  }
  public float GroundHeight(PointF p){var c=Terrain.At((int)Math.Floor(p.X/Tile),(int)Math.Floor(p.Y/Tile));return c==null?0:c.Height;}
  static bool PassableGround(RiverbendMap.Cell cell){return cell!=null&&cell.Ground!=RiverbendMap.Surface.Water&&!cell.Tree&&!cell.Cliff;}
- bool CornerGround(float x,float y,float height){var c=Terrain.At((int)Math.Floor(x/Tile),(int)Math.Floor(y/Tile));return PassableGround(c)&&Math.Abs(c.Height-height)<=.27f;}
+ float MaxGroundStep => River?.Offensive==true ? .48f : .27f;
+ bool CornerGround(float x,float y,float height){var c=Terrain.At((int)Math.Floor(x/Tile),(int)Math.Floor(y/Tile));return PassableGround(c)&&Math.Abs(c.Height-height)<=MaxGroundStep;}
  bool TerrainOpen(PointF p,float pad){
   if(!Battlefield.ContainsFootprint(p,pad))return false;
   var cell=Terrain.At((int)Math.Floor(p.X/Tile),(int)Math.Floor(p.Y/Tile));
@@ -51,17 +52,19 @@ public partial class Campaign {
   cuts.Sort();float prior=GroundHeight(a);
   for(int i=1;i<cuts.Count;i++){
    if(cuts[i]-cuts[i-1]<.000001f)continue;float t=(cuts[i]+cuts[i-1])*.5f;var p=new PointF(a.X+(b.X-a.X)*t,a.Y+(b.Y-a.Y)*t);float h=GroundHeight(p);
-   if(!TerrainOpen(p,pad)||Math.Abs(h-prior)>.27f)return false;prior=h;
-  }return Math.Abs(GroundHeight(b)-prior)<=.27f;
+   if(!TerrainOpen(p,pad)||Math.Abs(h-prior)>MaxGroundStep)return false;prior=h;
+  }return Math.Abs(GroundHeight(b)-prior)<=MaxGroundStep;
  }
  bool TerrainBuildable(RectangleF r){
+  if(HighlandMission&&!River.SummitBuildable(r))return false;
+  if(River?.IsBasin==true&&BasinHeavySupport.ParkingFootprint.IntersectsWith(r))return false;
   float? height=null;
   for(int y=(int)Math.Floor(r.Top/Tile);y<(int)Math.Ceiling(r.Bottom/Tile);y++)for(int x=(int)Math.Floor(r.Left/Tile);x<(int)Math.Ceiling(r.Right/Tile);x++){
    var c=Terrain.At(x,y);if(!PassableGround(c)||c.Railroad||c.Ground==RiverbendMap.Surface.Bridge||c.Ground==RiverbendMap.Surface.Ramp)return false;
    if(height.HasValue&&Math.Abs(height.Value-c.Height)>.05f)return false;height=c.Height;
   }return true;
  }
- public int HouseCapacity(Piece house){return house.T.Key=="bunker"?5:house.T.Key=="municipal"?8:house.T.Key=="shop"?6:4;}
+ public int HouseCapacity(Piece house){return house.T.Key=="bunker"?5:house.T.Key=="municipal"?8:house.T.Key is "shop" or "warehouse"?6:4;}
  public int HouseCount(Piece house){return Units.Count(u=>u.Alive&&u.Carrier==house);}
  public bool CanEnterHouse(Piece unit,Piece house){
   if(unit!=null&&unit.T.Key=="engineer")return CanEngineer(unit,house);

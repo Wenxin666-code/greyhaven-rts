@@ -28,9 +28,14 @@ internal sealed class RiverbendSequence : ChapterSequence
     internal override Piece CommandVehicle => operation.CommandVehicle;
     internal override float Fog => Opening ? HarborOperation.Blend(.67f, 1, (operation.Elapsed - 12.2f) / 4.9f) : .67f;
     internal override string FieldRadio => operation.Guidance;
-    internal override string Caption => Departing ? Departure[operation.Elapsed < 4.1f ? 0 : operation.Elapsed < 8.4f ? 1 : 2] : "";
-    internal override string[] Debrief => new[] { "河湾大桥恢复通行，保障队接管桥头。",
-        operation.HasDepartureTroops ? "先遣队沿公路前往盆地换装站。" : "司令部将另派分队前往盆地换装站。" };
+    private static readonly float[] DepartureEnds = { 4.1f, 8.4f, 13.5f };
+    private int DepartureLine => operation.Elapsed < DepartureEnds[0] ? 0 : operation.Elapsed < DepartureEnds[1] ? 1 : 2;
+    internal override string Caption => Departing ? Departure[DepartureLine] : "";
+    internal override float CaptionSecondsLeft => DepartureEnds[DepartureLine] - operation.Elapsed;
+    private const string BridgeReopened = "河湾大桥恢复通行，保障队接管桥头。";
+    internal override string[] Debrief => operation.HasDepartureTroops
+        ? new[] { BridgeReopened, "先遣队沿公路前往盆地换装站。" }
+        : new[] { BridgeReopened };
     internal override string Failure => "先遣队未能打通河湾大桥。";
 
     internal override bool TakeCommand() => operation.TakeCommand();

@@ -2,7 +2,7 @@
    The shared tank kit supplies lighting-compatible coating and faction paint. */
 window.UnitMaster = (() => {
     const T = THREE;
-    const specs = Object.fromEntries(["engine", "empty", "crates", "tarp"]
+    const specs = Object.fromEntries(["engine", "empty", "crates", "tarp", "tanker"]
         .map(name => [name, { width: 10.3, cell: 256 }]));
 
     function build(name) {
@@ -128,6 +128,24 @@ window.UnitMaster = (() => {
                         box(.03, .73, .12, side * .894, 1.63, z + offset, "webbing");
                 }
             }
+        } else if (name === "tanker") {
+            material("enamel", 0xaaa896, .64, .19);
+            cyl(1.16, 6.62, 0, 2.42, 0, "enamel", "z");
+            for (const sign of [-1, 1]) {
+                const end = mesh(new T.SphereGeometry(1.16, 24, 16), "enamel", 0, 2.42, sign * 3.31);
+                end.scale.z = .36;
+                bevel(2.44, .52, .62, .095, 0, 1.41, sign*2.46, "steel");
+                cyl(1.19, .14, 0, 2.42, sign*2.46, "steel", "z");
+                cyl(1.174, .32, 0, 2.42, sign*1.62, "paintOxide", "z");
+                for (const side of [-1,1])
+                    cable([side*1.23,1.24,sign*.37], [side*1.23,3.72,sign*.37], .037);
+            }
+            for (const side of [-1,1])
+                for (let i=0;i<7;++i)
+                    cable([side*1.24,1.48+i*.33,-.38], [side*1.24,1.48+i*.33,.38], .027);
+            bevel(2.64, .09, 1.26, .025, 0, 3.6, 0, "steel");
+            cyl(.43, .24, 0, 3.73, 0, "armor");
+            cyl(.50, .11, 0, 3.89, 0, "warning");
         } else if (name === "tarp") {
             hull(2.06, .82, 5.48, 0, 1.16, -.09, "tarp", .75);
             for (const z of [-1.94, -.73, .48, 1.69]) {

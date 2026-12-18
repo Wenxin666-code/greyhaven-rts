@@ -17,8 +17,8 @@ internal sealed class HarborSequence : ChapterSequence
     internal static readonly string[] OpeningText =
     {
         "多年战事结束后，沿岸各部仍各有武装，靠一纸停火协议共用灰港和河湾公路。\n内陆矿石从这里出海，海运来的粮食、燃料和设备则沿公路送往各地。",
-        "这天夜里，长途通信和港务调度相继中断，互相矛盾的封路令陆续传来。\n沿线分部相继自行设卡，停火协议在这一夜被撕毁。",
-        "进港的货车被当地驻军扣留，司令部的放行令沦为废纸。\n驻军随后占住旧码头，原本靠泊的补给船因此被迫退到外海。",
+        "这天夜里，互相矛盾的封路令陆续传到沿线，九点半一过，长途通信和港务调度又突然中断。\n各家驻军各自设卡，停火协议就这么破了。",
+        "进港的货车被当地驻军扣留，司令部的放行令无法送到地方武装手中。\n驻军随后占住旧码头，原本靠泊的补给船因此被迫退到外海。",
         "封港的消息传到外港，司令部当即下令，命先遣队夺回旧码头。",
         "部队从码头西侧的浅滩登陆，作为指挥官，你需要带领你的部队，击退驻军，夺回码头。"
     };
@@ -27,7 +27,7 @@ internal sealed class HarborSequence : ChapterSequence
     {
         "干得漂亮！旧码头的善后工作就交给保障队了。",
         "指挥官，河湾西岸来报，北线和白石都拒绝撤卡。两边正在争夺东岸桥头。",
-        "司令部命令我们夺回大桥，肃清东岸叛军，把公路重新打开。",
+        "再往里走就没长途通信了，司令部联系不上我们。刚才传来的指令是夺回大桥、清掉东岸的封锁，把公路打开，顺便查清断线的原因。",
         "让我们收拢先遣队，向河湾进发。"
     };
 
@@ -50,6 +50,7 @@ internal sealed class HarborSequence : ChapterSequence
         ? OpeningText[Pages[(int)operation.Scene]]
         : operation.Departing ? DepartureText[(int)operation.Scene - (int)HarborScene.ReopenGate] : "";
 
+    internal override float CaptionSecondsLeft => operation.SceneLength - operation.Elapsed;
     internal override bool CanTakeCommand => operation.Scene == HarborScene.LandParty && operation.Ready;
 
     internal override bool TakeCommand() => CanTakeCommand && operation.Continue();

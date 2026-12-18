@@ -7,7 +7,7 @@ public partial class Campaign {
  const float CrushContactRadius=Tile*.5f;
  const float AiCrushRange=Tile*1.8f;
 
- internal static bool CanCrush(Piece vehicle,Piece victim){
+ internal bool CanCrush(Piece vehicle,Piece victim){
   return vehicle.Side>=0&&vehicle.T.CrushesInfantry&&victim.T.Foot&&victim.Deployed&&
    HostileTo(vehicle,victim)&&Crushable(victim);
  }
@@ -33,12 +33,13 @@ public partial class Campaign {
    float projection=((victim.P.X-from.X)*dx+(victim.P.Y-from.Y)*dy)/lengthSquared;
    float t=Math.Clamp(projection,entry,exit);
    var contact=new PointF(from.X+t*dx,from.Y+t*dy);
-   if(Dist(contact,victim.P)<CrushContactRadius)CombatKill(victim,vehicle);
+   if(Dist(contact,victim.P)<CrushContactRadius)CombatKill(victim,vehicle,crushed:true);
   }
  }
 
  bool CloseEnoughToPursueCrush(Piece vehicle,Piece target){
-  return vehicle.Side>0&&CanCrush(vehicle,target)&&Dist(vehicle.P,target.P)<AiCrushRange;
+  return vehicle.Side>0&&CanCrush(vehicle,target)&&Dist(vehicle.P,target.P)<AiCrushRange&&
+   !AlliedFootAt(vehicle,target.P);
  }
 
  bool PursueCrush(Piece vehicle,Piece target){

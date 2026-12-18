@@ -6,10 +6,21 @@
     <ArtRoot>../art/source</ArtRoot>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="$(ArtRoot)/console/harbor.png;$(ArtRoot)/console/plate.png;$(ArtRoot)/runtime-sprites/packed/runtime-sprites.pak;$(ArtRoot)/runtime-sprites/packed/runtime-cells.pak" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/console/harbor.png;$(ArtRoot)/console/plate.png;$(ArtRoot)/runtime-sprites/packed/runtime-sprites.pak;$(ArtRoot)/runtime-sprites/packed/runtime-cells.pak;$(ArtRoot)/relay-v01/packed/relay-v01.pak" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/shimen-v01/packed/*.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/highland-v01/packed/*.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/radio-v01/radio-he.png" LogicalName="radio-he.png" />
+    <EmbeddedResource Include="$(ArtRoot)/radio-v01/radio-faces.png" LogicalName="radio-faces.png" />
     <Compile Include="scripts/**/*.cs" />
+    <EmbeddedResource Include="$(ArtRoot)/localization/en.tsv" LogicalName="localization/en.tsv" />
+    <EmbeddedResource Include="$(ArtRoot)/battle-audio/packed/*.wav" LogicalName="battle/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/command-audio/packed/*.wav" LogicalName="command/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/scene-audio/packed/*.wav" LogicalName="scene/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/music/packed/*.ogg" LogicalName="music/%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(ArtRoot)/fieldworks-v01/idle/oilwell-front-base.png;$(ArtRoot)/fieldworks-v01/idle/oilwell-front-paint.png" LogicalName="%(Filename)%(Extension)" />
     <ProjectReference Include="core/Greyhaven.Core.csproj" />
     <EmbeddedResource Include="$(ArtRoot)/tank-prototype/packed/tank-sockets.csv;$(ArtRoot)/isometric/ground.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/units-v04/packed/basin-rocket-muzzle.csv;$(ArtRoot)/units-v04/packed/basin-flame-muzzle.csv" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ArtRoot)/runtime-sprites/packed/heavy-support.pak;$(ArtRoot)/units-v04/packed/heavy-launcher-muzzle.csv;$(ArtRoot)/units-v04/packed/heavy-launcher-projectile.csv" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

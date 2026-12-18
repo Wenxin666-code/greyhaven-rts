@@ -4,6 +4,9 @@ public partial class HarborGame
 {
     private CanvasLayer startupLogo;
 
+    private bool skipStartup;
+    private void SkipStartup() => skipStartup = true;
+
     private async void ShowStartupLogo()
     {
         const double initialBlackSeconds = 0.6;
@@ -25,8 +28,13 @@ public partial class HarborGame
         background.AddChild(mark);
         mark.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
+        var skip = AddButton(background, "跳过  Tab", 1331, 9, 124, 31, SkipStartup, 15, compact:true);
+        skip.AddThemeFontOverride("font", GD.Load<Font>("res://assets/fonts/GreyhavenUI.ttf"));
+        skip.Modulate = new Color(Colors.White,.7f);
+
         var animation = startupLogo.CreateTween();
         animation.TweenInterval(initialBlackSeconds);
+        animation.TweenCallback(Callable.From(() => { if (focused && !skipStartup) music?.Signature(); }));
         animation.TweenProperty(mark, "modulate:a", 1f, 5.0 / 6.0)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
         animation.TweenInterval(1.0);
@@ -35,20 +43,26 @@ public partial class HarborGame
 
         // Give the logo a visible head start before building controls on the main thread.
         var tree = GetTree();
-        await ToSignal(tree.CreateTimer(initialBlackSeconds + 0.18), SceneTreeTimer.SignalName.Timeout);
+        while (!skipStartup && animation.IsRunning() && animation.GetTotalElapsedTime() < initialBlackSeconds + .18)
+            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         MakeFrontInterface();
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         MakeBattleInterface();
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         ResetChapter(false);
 
-        if (animation.IsRunning()) await ToSignal(animation, Tween.SignalName.Finished);
+        while (!skipStartup && animation.IsRunning())
+            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        if (animation.IsValid()) animation.Kill();
+        if (skipStartup) music?.Stop();
+        skip.Hide();
         mark.QueueFree();
 
         var reveal = startupLogo.CreateTween();
         reveal.TweenProperty(background, "color:a", 0f, 0.55)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        await ToSignal(reveal, Tween.SignalName.Finished);
+        while (!skipStartup && reveal.IsRunning())
+            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         startupLogo.QueueFree();
         startupLogo = null;
     }

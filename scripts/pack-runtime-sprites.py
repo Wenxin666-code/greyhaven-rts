@@ -141,10 +141,10 @@ def pack_cells(workers):
     def add(path, size, columns, count):
         jobs.append((Path(path).stem, (ART / path).read_bytes(), size, columns, count))
 
-    for unit in ("arty", "ifv", "ifv-repair", "mcv", "miner", "miner-full"):
+    for unit in ("arty", "ifv", "ifv-repair", "mcv", "miner", "miner-full", "basin-rocket", "basin-flame"):
         for layer in ("base", "paint"):
             add(f"units-v04/packed/{unit}-{layer}.png", 512, 8, 16)
-    for unit in ("arty", "ifv", "mcv", "miner"):
+    for unit in ("arty", "ifv", "mcv", "miner", "basin-rocket", "basin-flame"):
         add(f"units-v04/packed/{unit}-wreck.png", 512, 8, 16)
     for layer in ("base", "paint"):
         add(f"units-v04/packed/engineer-{layer}.png", 512, 8, 8)
@@ -168,6 +168,22 @@ def pack_cells(workers):
         for sheet in queue.map(encode_sheet, jobs):
             frames.update(sheet)
     write_archive(CELLS, frames)
+
+
+def pack_heavy_support(workers):
+    directory = ART / "units-v04/packed"
+    jobs = [
+        (f"heavy-launcher-{action}-{layer}", (directory / f"heavy-launcher-{action}-{layer}.png").read_bytes(), 384, 8, count)
+        for action, count in (("drive", 16), ("deploy", 32), ("empty", 32))
+        for layer in ("base", "paint")
+    ]
+    projectile = "heavy-launcher-projectile-base"
+    jobs.append((projectile, (directory / f"{projectile}.png").read_bytes(), 256, 8, 16))
+    frames = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for sheet in pool.map(encode_sheet, jobs):
+            frames.update(sheet)
+    write_archive(ART / "runtime-sprites/packed/heavy-support.pak", frames)
 
 
 def write_archive(output, frames):
@@ -204,10 +220,14 @@ def main():
     arguments.add_argument("--output", type=Path, default=DESTINATION)
     arguments.add_argument("--full-resolution", action="store_true")
     arguments.add_argument("--cells-only", action="store_true")
+    arguments.add_argument("--heavy-support-only", action="store_true")
     arguments.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     options = arguments.parse_args()
     if options.workers < 1 or not features.check("webp"):
         arguments.error("Positive worker count and Pillow with WebP support required.")
+    if options.heavy_support_only:
+        pack_heavy_support(options.workers)
+        return
     if not options.cells_only:
         pack(options.output, options.full_resolution, options.workers)
     pack_cells(options.workers)

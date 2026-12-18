@@ -6,22 +6,29 @@ using System.Linq;
 namespace Greyhaven {
 internal sealed class BasinOperation {
     internal static readonly PointF Layby = RiverbendMap.PortPoint(RiverbendMap.BasinLayby.X, RiverbendMap.BasinLayby.Y);
-    internal const string OpeningRadio = "指挥官，河湾送来的车到了。公路只到这儿，去石门的货得换火车。";
-    internal const string LoadingRadio = "两车的货分开点数，装上平车。装好先别发，前头还没给放行信号。";
-    internal const string StagingRadio = "路看清了。工程车就在站边，咱们从这里打过去。";
-    internal const string HandoffRadio = "指挥官，先在站边展开。油田已经在给咱们供款，矿在货场南面。\n打下道口以后，把他们收到的公文也带回来。";
+    internal const string OpeningRadio = "指挥官，货车进换装站了。东西倒上火车，过了前面山谷就是石门。";
+    internal const string BlockadeRadio = "不对，前面有人把铁路拦了。侦察组，沿线摸上去看看！";
+    internal static string ReconRadio(int side) => side switch {
+        1 => "侦察组回报：北坡道口是北线驻防军，正线被堵死了。",
+        2 => "再往东是白石警卫队，正跟北线对着干。",
+        3 => "折返道岔那边，铁轨卫队把道岔锁了。",
+        4 => "南堤是南岸防卫队在把着。",
+        _ => "石门东口还有边境独立旅……五家各卡一段，互相也在打。"
+    };
+    internal const string StagingRadio = "沿线全被掐断了，不把前面清开，列车根本出不去。准备展开基地吧。";
+    internal const string HandoffRadio = "指挥官，旁边有口油田，占稳了能持续补军费。\n这五家各自为战，咱们先站稳脚跟，再一家一家清过去。";
+    internal const string HeavySupportRadio = "指挥官，出发前司令部批的重火力车刚过河湾桥到了，就带了这一枚常规导弹。专门用来拔掉拒不放行的敌营，别打到正线。";
     internal const int OilPayout = 120, OilPayoutSeconds = 6;
-    internal const string ClearRailRadio = "轨道上的车往两边让。给列车留路。";
-    internal const string EndRadio = "车组，道岔扳好了，可以发车。石门那边还等着呢，路上留神。";
-    internal const string LeadRadio = "指挥官，五份我都对过了。最晚一份是二十一点十八分收的，那时港务还没断线。\n都经雾脊转发，查签发人得去中继站翻底档。";
-    internal const string GoToRelayRadio = "石门的货交给车组。周砚，把这五份原件收好，咱们去雾脊。";
+    internal const string ClearRailRadio = "正线清干净了，通知车组发车！";
+    internal const string LeadRadio = "五份令从二十一点零六分一直发到十八分，全赶在九点半断线前面，还都经雾脊转手。先发互相打架的令，再掐断长途通信，存心不让各家核对。";
+    internal const string GoToRelayRadio = "石门的货交给车组，发射车留给换装站保障队。咱们轻装上雾脊中继站，查查这五份令是谁签的。";
 
     internal static string ContactReport(int side) => side switch {
-        1 => "北线驻防军的装甲还在道口。先看清坦克的位置，再让步兵上。",
-        2 => "白石警卫队露面了。咱们要是打矿场，留人盯着来路，他们可能会抽兵回援。",
-        3 => "铁轨卫队的小队到了。留点人看着侧翼，别让他们绕到炮兵后头。",
-        4 => "到南岸防卫队的地盘了。路边房屋先看清有没有人，再从街上过去。",
-        _ => "边境独立旅的巡逻队已经到了这边。给咱们的矿车留个护卫。"
+        1 => "许岑：陆峥，把北坡道口让开，补给列车要过石门。\n陆峥：你们在灰港砸了我的码头，在河湾又抢了桥，现在还敢拿司令部说事？北坡收到的是 041 号封线令，谁来也别想过。",
+        2 => "许岑：顾岚，让开装矿道口，我们只护补给车过线。\n顾岚：河湾桥头刚死了我那么多人，你现在跟我说让道？我们矿车拿着原通行单，北线在前头扣车，你们在后头打人，真当我白石好欺负？",
+        3 => "许岑：梁绍，折返道岔放开，列车耽误不起。\n梁绍：043 号令让我把道岔封着，机车车皮留在站里等复令。你们真有本事，就自己打进来开。",
+        4 => "许岑：方苓，我们带着司令部的撤卡令，补给车一过就走。\n方苓：借道？打仗那会儿这种话我听得多了，借着借着就不走了。外头都在传你们一路强占道口，南堤归各镇自己守，你们绕道吧。",
+        _ => "许岑：魏旅长，石门东口压着整条线的补给，真没必要跟我们耗在这儿。\n魏廷：……"
     };
 
     readonly Campaign world;
@@ -41,6 +48,14 @@ internal sealed class BasinOperation {
     internal PointF ConvoyFocus => HarborOperation.Glide(trucks[1].P, trucks[0].P, .57f);
     internal bool ConvoyParked => Docked(0) && Docked(1);
     internal bool IsStoryTruck(Piece unit) => unit == trucks[0] || unit == trucks[1];
+    internal bool IsCheckpointVehicle(Piece unit) =>
+        unit.GuardHome.HasValue && world.SignatureVehicle(unit.Side) == unit.T &&
+        unit.GuardHome.Value == CheckpointVehiclePosition(unit.Side);
+
+    PointF CheckpointVehiclePosition(int side) {
+        var post = world.River.BasinPost(side);
+        return RiverbendMap.PortPoint(post.X + 3, post.Y + 3);
+    }
 
     internal BasinOperation(Campaign world) {
         this.world = world;
@@ -79,7 +94,7 @@ internal sealed class BasinOperation {
             Spawn("squad", side, home.X + 1, home.Y + 4);
             Spawn("at", side, home.X + 5, home.Y + 2);
             Spawn("squad", side, home.X - 2, home.Y);
-            Spawn("tank", side, home.X + 7, home.Y + 1);
+            Spawn(world.SignatureVehicle(side)?.Key ?? "tank", side, home.X + 7, home.Y + 1);
             world.Funds[side] = 5100;
         }
         for (int side = 1; side < world.FactionCount; side++) {
@@ -94,6 +109,10 @@ internal sealed class BasinOperation {
                     RailBarricades.Add(BuildAt("wall", side, x, y));
             var sentry = Spawn("squad", side, post.X + 3, post.Y + 1);
             if (!world.EnterHouse(sentry, bunker)) world.Guard(sentry);
+            if (world.SignatureVehicle(side) is TypeInfo vehicle) {
+                var position = CheckpointVehiclePosition(side);
+                world.Guard(world.Spawn(vehicle.Key, side, position.X, position.Y));
+            }
         }
         DeployOutriders(1, 97, 23, "tank");
         DeployOutriders(2, 110, 19, "ifv");
@@ -126,6 +145,11 @@ internal sealed class BasinOperation {
         guidanceUntil = world.Time + 36;
         nextOilPayout = world.Time + OilPayoutSeconds;
         world.Radio = HandoffRadio;
+    }
+
+    internal void AnnounceHeavySupportReady() {
+        guidanceUntil = 0;
+        world.ShowStoryRadio(HeavySupportRadio, 14, "重火力车已就位，一枚常规导弹。");
     }
 
     internal void TickOilIncome() {
@@ -192,7 +216,7 @@ public partial class Campaign {
             if (wall.Alive) Kill(wall);
     }
 
-    internal void RevealBasinScene(PointF center, float radius) {
+    internal void RevealSceneGround(PointF center, float radius) {
         for (int y = Math.Max(0, FogRow(center.Y - radius)); y <= Math.Min(MapFogRows - 1, FogRow(center.Y + radius)); y++)
             for (int x = Math.Max(0, FogColumn(center.X - radius)); x <= Math.Min(MapFogCols - 1, FogColumn(center.X + radius)); x++) {
                 var point = new PointF(FogOriginX + (x + .5f) * FogSize, FogOriginY + (y + .5f) * FogSize);

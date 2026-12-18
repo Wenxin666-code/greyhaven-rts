@@ -8,21 +8,21 @@ namespace Greyhaven {
 // Cell axes remain isometric. The complete battlefield is bounded in x-y/x+y
 // space. Every cell inside that projected rectangle has its own terrain type.
 public struct BattlefieldBounds {
- public readonly float Width,Height;
- public BattlefieldBounds(float width,float height){Width=width;Height=height;}
- public float Span {get{return Width+Height;}}
- public bool Contains(PointF p){float u=p.X-p.Y,v=p.X+p.Y;return u>=-Height&&u<=Width&&v>=0&&v<=Span;}
+ public readonly float Width,Height,Inset;
+ public BattlefieldBounds(float width,float height,float inset=0){Width=width;Height=height;Inset=inset;}
+ public float Span => Width+Height-2*Inset;
+ public bool Contains(PointF p){float u=p.X-p.Y+Height-Inset,v=p.X+p.Y-Inset;return u>=0&&u<=Span&&v>=0&&v<=Span;}
  public bool ContainsFootprint(PointF p,float pad){return Contains(new PointF(p.X-pad,p.Y-pad))&&Contains(new PointF(p.X+pad,p.Y-pad))&&Contains(new PointF(p.X-pad,p.Y+pad))&&Contains(new PointF(p.X+pad,p.Y+pad));}
  public PointF ClampCenter(PointF p,float halfU,float halfV){
   float u=p.X-p.Y,v=p.X+p.Y;
-  u=Span<=halfU*2?(Width-Height)*.5f:Math.Max(-Height+halfU,Math.Min(Width-halfU,u));
-  v=Span<=halfV*2?Span*.5f:Math.Max(halfV,Math.Min(Span-halfV,v));
+  u=Span<=halfU*2?(Width-Height)*.5f:Math.Clamp(u,-Height+Inset+halfU,Width-Inset-halfU);
+  v=Span<=halfV*2?Span*.5f+Inset:Math.Clamp(v,Inset+halfV,Span+Inset-halfV);
   return new PointF((u+v)*.5f,(v-u)*.5f);
  }
  public static readonly Color SeaColor=Color.FromArgb(53,94,104);
 }
 public partial class Campaign {
- public BattlefieldBounds Battlefield {get{return new BattlefieldBounds(MapWidth,MapHeight);}}
+ public BattlefieldBounds Battlefield => new(MapWidth,MapHeight,(River?.PlayInset ?? 0)*Tile);
  public float FogOriginX {get{return -MapHeight*.5f;}}
  public float FogOriginY {get{return -MapWidth*.5f;}}
  public int FogColumn(float x){return (int)Math.Floor((x-FogOriginX)/FogSize);}

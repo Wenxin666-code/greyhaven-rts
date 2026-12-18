@@ -14,7 +14,8 @@ internal sealed class FreightSprites : IDisposable
     {
         GD.Load<Texture2D>(Assets + "empty-base.png"),
         GD.Load<Texture2D>(Assets + "crates-base.png"),
-        GD.Load<Texture2D>(Assets + "tarp-base.png")
+        GD.Load<Texture2D>(Assets + "tarp-base.png"),
+        GD.Load<Texture2D>(Assets + "tanker-base.png")
     };
 
     internal readonly record struct Frame(Texture2D Body, Texture2D Paint, Rect2 Source, Rect2 Destination, float Turn);

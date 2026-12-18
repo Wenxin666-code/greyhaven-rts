@@ -23,14 +23,21 @@ public partial class Campaign {
   }
   return score;
  }
- int DesiredDefenses(int side){
+ internal int DesiredDefenses(int side,bool urgent=false){
+  if(RelayRetaking(side))return 0;
   if((Tutorial&&Time<180)||!Live(side).Any(p=>p.T.Key=="hq")||!Live(side).Any(p=>p.T.Key=="refinery")||!Live(side).Any(p=>p.T.Key=="barracks"))return 0;
-  if(Time<55)return 0;
-  int refineries=AiCount(side,"refinery"),factories=AiCount(side,"factory");
-  int desired=factories>=2&&refineries>=2?6:factories>0&&refineries>=2?4:factories>0?2:1;
-  return StoryBattle&&desired>2?desired-1:desired;
+  int desired=0;
+  if(Time>=55){
+   int refineries=AiCount(side,"refinery"),factories=AiCount(side,"factory");
+   desired=factories>=2&&refineries>=2?6:factories>0&&refineries>=2?4:factories>0?2:1;
+  }
+  if(urgent)desired=Math.Max(desired,Time>=600?8:Time>=260?5:2);
+  if(StoryBattle&&desired>2)desired--;
+  // The same limit applies to the construction budget and emergency rebuilds.
+  return ShimenEnemy(side)?Math.Min(3,desired):desired;
  }
  void AiFortify(int side,AiBrain brain,Piece[] known){
+  if(RelayRetaking(side))return;
   AiPlaceReady(side,brain,1);
   if(HasSurrendered(side)||!Live(side).Any(p=>p.T.Key=="hq")||Construction(side,1)!=null)return;
   if(!Live(side).Any(p=>p.T.Key=="refinery")||!Live(side).Any(p=>p.T.Key=="barracks"))return;
@@ -39,12 +46,7 @@ public partial class Campaign {
   var danger=known.Where(p=>p.T.Hit>0&&assets.Any(a=>Dist(a.P,p.P)<Info("post").Range*3+Tile*6))
    .OrderBy(p=>assets.Min(a=>Dist(a.P,p.P))).FirstOrDefault();
   bool urgent=danger!=null;
-  int desired=DesiredDefenses(side);
-  if(urgent){
-   int response=Time>=600?8:Time>=260?5:2;
-   if(StoryBattle&&response>2)response--;
-   desired=Math.Max(desired,response);
-  }
+  int desired=DesiredDefenses(side,urgent);
   int count=AiCount(side,"post");if(count>=desired)return;
   if(OreReceipts[side]==0&&Funds[side]<2750)return;
   int reserve=urgent?Math.Min(100,AiReserve(side,false)):AiReserve(side,false);

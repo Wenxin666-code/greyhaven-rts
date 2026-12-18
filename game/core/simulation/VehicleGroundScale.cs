@@ -9,6 +9,8 @@ public static class UnitGroundGeometry {
    case "arty": return 3.0698f/5.1120f;
    case "mcv": return 2.8197f/4.3653f;
    case "miner": return 3.0180f/5.5868f;
+   case FactionVehicles.RocketCarrier: return 2.6941f/5.1075f;
+   case FactionVehicles.FlameCarrier: return 2.5764f/4.3677f;
    default: throw new ArgumentException(key);
   }
  }
@@ -23,6 +25,8 @@ partial class CommandWindow {
    case "arty": modelRadius=3.0698f; viewWidth=9.2000f; break;
    case "mcv": modelRadius=2.8197f; viewWidth=8.3500f; break;
    case "miner": modelRadius=3.0180f; viewWidth=8.1000f; break;
+   case FactionVehicles.RocketCarrier: modelRadius=2.6941f; viewWidth=9.4000f; break;
+   case FactionVehicles.FlameCarrier: modelRadius=2.5764f; viewWidth=8.1000f; break;
    default: throw new ArgumentException("Unmeasured vehicle: "+t.Key);
   }
   // Tactical size is defined in ground cells, independently of zoom and road clearance.

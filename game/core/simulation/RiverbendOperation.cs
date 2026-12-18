@@ -7,8 +7,8 @@ namespace Greyhaven {
 internal enum RiverbendScene { Opening, Battle, Departure, Result }
 
 internal sealed class RiverbendOperation {
-    internal const string HandoffRadio = "指挥官，趁他们鹬蚌相争，我们先在这里集结部队吧。\n桥西有间空着的值班室，派工兵占下来，步兵就能进去守住桥口。";
-    internal const string CrossingRadio = "我们过桥了。接下来，肃清叛军吧！";
+    internal const string HandoffRadio = "指挥官，趁他们两家在东岸咬成一团，咱们先在这边站稳脚跟、集结部队。\n桥西有间空着的值班室，派工兵占下来，步兵就能进去守住桥口。";
+    internal const string CrossingRadio = "我们过桥了！把东岸这两家清干净，打通公路。";
     const float OpeningSeconds = 17.5f;
     const float DepartureSpeed = 4.2f;
     internal static readonly PointF DepartureCameraStop = RiverbendMap.PortPoint(77.5f, 34);
@@ -395,6 +395,7 @@ public partial class Campaign {
 
         foreach (var wing in brain.Wings.ToArray()) {
             wing.Units = wing.Units.Where(unit => unit.Deployed).ToArray();
+            RecallUnescortedRockets(wing, brain.Rally);
             if (wing.Units.Length == 0) {
                 brain.Wings.Remove(wing);
                 continue;
@@ -432,7 +433,7 @@ public partial class Campaign {
             if (ready.Length == 0) continue;
             wing.Goal = wing.Objective = AiObjective(side, wing.Opponent, known);
             wing.OrderedAt = Time;
-            QueueAiMarch(ready, wing.Goal, replace: retarget, splitByMobility: true);
+            QueueFactionAdvance(side, ready, wing.Goal, replace: retarget);
         }
 
         if (Time < brain.NextPush) return;

@@ -9,7 +9,7 @@ public partial class HarborGame
     private Texture2D[] archiveMarks;
     private TextureRect archiveMark;
     private ColorRect archiveAccent, archiveFlag;
-    private Label archiveName, archiveRegion;
+    private Label archiveName, archiveRegion, archivePeople;
     private RichTextLabel archiveArticle;
     private int archiveIndex;
 
@@ -31,7 +31,7 @@ public partial class HarborGame
             var color = BattleArt.Faction(i);
             var card = AddButton(archivePanel, "", 64 + i % ArchiveColumns * 242, 198 + i / ArchiveColumns * 145,
                 224, 125, () => SelectArchive(index));
-            card.TooltipText = faction.Name;
+            Tip(card, faction.Name);
             card.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
             archiveCards[i] = card;
             archiveMarks[i] = GD.Load<Texture2D>($"res://assets/factions/{faction.Mark}.svg");
@@ -49,12 +49,16 @@ public partial class HarborGame
         archiveRegion = LabelAt(file, "", 218, 80, 578, 37, 19);
         archiveName = Bold(file, "", 216, 33, 581, 54, 37);
         Accent(file, 36, 156, 761, 1, Steel);
-        archiveArticle = Paragraph(file, 36, 179, 764, 415, 21);
+        Bold(file, "主要人物", 36, 172, 96, 29, 18).Modulate = Gold;
+        archivePeople = LabelAt(file, "", 151, 171, 646, 30, 20);
+        archiveArticle = Paragraph(file, 36, 225, 764, 370, 20);
+        archiveArticle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         archiveArticle.ScrollActive = true;
         archiveArticle.MouseFilter = Control.MouseFilterEnum.Stop;
         archiveArticle.MouseForcePassScrollEvents = false;
         archiveArticle.AddThemeFontOverride("bold_font", uiBold);
-        archiveArticle.AddThemeConstantOverride("line_separation", 7);
+        archiveArticle.AddThemeFontSizeOverride("bold_font_size", 18);
+        archiveArticle.AddThemeConstantOverride("line_separation", 2);
         archiveArticle.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginRight = 13 });
         var scrollbar = archiveArticle.GetVScrollBar();
         scrollbar.AddThemeStyleboxOverride("scroll", new StyleBoxFlat
@@ -83,22 +87,23 @@ public partial class HarborGame
         archiveAccent.Color = color;
         archiveFlag.Color = color.Darkened(.37f);
         archiveMark.Texture = archiveMarks[archiveIndex];
-        archiveName.Text = faction.Name;
-        archiveRegion.Text = faction.Region;
+        WriteCopy(archiveName, faction.Name);
+        WriteCopy(archiveRegion, faction.Region);
         archiveRegion.Modulate = color.Lerp(Pale, .44f);
-        archiveArticle.Text = $"""
-            [color=#{Gold.ToHtml(false)}][b]主要人物[/b][/color]
-            {faction.People}
-
-            [color=#{Gold.ToHtml(false)}][b]战争年代[/b][/color]
+        WriteCopy(archivePeople, faction.People);
+        int peopleHeight = 30 * archivePeople.GetLineCount();
+        archivePeople.Size = new Vector2(646, peopleHeight);
+        Position(archiveArticle, 36, 195 + peopleHeight, 764, 400 - peopleHeight);
+        WriteCopy(archiveArticle, $"""
+            [color=#{Gold.ToHtml(false)}][b]组织来历[/b][/color]
             {faction.Origins}
 
-            [color=#{Gold.ToHtml(false)}][b]停火时期[/b][/color]
-            {faction.Ceasefire}
+            [color=#{Gold.ToHtml(false)}][b]日常运转[/b][/color]
+            {faction.Operations}
 
-            [color=#{Gold.ToHtml(false)}][b]断线后的立场[/b][/color]
-            {faction.Position}
-            """;
+            [color=#{Gold.ToHtml(false)}][b]往来与底线[/b][/color]
+            {faction.Relations}
+            """);
         archiveArticle.GetVScrollBar().Value = 0;
         for (int i = 0; i < archiveCards.Length; i++)
         {
@@ -110,7 +115,7 @@ public partial class HarborGame
 
     private void OpenArchive()
     {
-        archiveBack.Text = started ? "‹  返回结算" : "‹  返回主界面";
+        WriteCopy(archiveBack, started ? "‹  返回结算" : "‹  返回主界面");
         OpenFront(FrontPage.Archive);
     }
 

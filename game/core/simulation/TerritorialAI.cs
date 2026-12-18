@@ -17,7 +17,7 @@ public partial class Campaign {
   return true;
  }
  PointF AiDefenseFront(int side,PointF anchor,int index){
-  var enemies=Enumerable.Range(0,FactionCount).Where(s=>s!=side&&Remaining(s)>0&&!HasSurrendered(s)).OrderBy(s=>Dist(Home(side),Home(s))).ToArray();
+  var enemies=Enumerable.Range(0,FactionCount).Where(s=>AreHostile(side,s)&&Remaining(s)>0&&!HasSurrendered(s)).OrderBy(s=>Dist(Home(side),Home(s))).ToArray();
   if(enemies.Length==0)return new PointF(anchor.X+1,anchor.Y+1);
   float nearest=Dist(Home(side),Home(enemies[0]));var fronts=enemies.Where(s=>Dist(Home(side),Home(s))<=nearest*1.3f).Take(2).ToArray();
   return Home(fronts[index%fronts.Length]);
@@ -36,59 +36,81 @@ public partial class Campaign {
   float flank=((index/2)%3-1)*2*Tile;
   float outward=(7+index%2+index/6*2)*Tile;
   var desired=new PointF(center.X+dx*outward-dy*flank,center.Y+dy*outward+dx*flank);
+  return AiGuardSpot(side,desired);
+ }
+ PointF AiGuardSpot(int side,PointF desired,Piece sentry=null){
   for(int ring=0;ring<=8;ring++)for(int n=0;n<16;n++){
    double angle=n*Math.PI/8;var candidate=new PointF(desired.X+(float)Math.Cos(angle)*ring*Tile,desired.Y+(float)Math.Sin(angle)*ring*Tile);
-   if(AiGuardGround(candidate,side))return candidate;
+   if(AiGuardGround(candidate,side)&&(sentry==null||!AlliedFootAt(sentry,candidate)))return candidate;
   }
   return AiOpenPoint(desired);
  }
+ PointF AiHomeGuardStation(Piece unit,int index){
+  if(unit.T.Key!=FactionVehicles.FlameCarrier)return AiGuardStation(unit.Side,index);
+  var core=Live(unit.Side).FirstOrDefault(p=>p.T.Key=="hq")??Live(unit.Side).FirstOrDefault(p=>p.T.Key=="factory");
+  var basePoint=core?.P??Home(unit.Side);
+  var yard=new PointF(basePoint.X+7*Tile,basePoint.Y+Tile);
+  var point=AiOpenPoint(yard);
+  return Dist(basePoint,point)<=12*Tile?point:unit.P;
+ }
  int HomeGuardTarget(int side){
   if(RiverbendOperation!=null||!Live(side).Any(p=>p.T.Building&&!p.T.Civilian))return 0;
-  if(!Live(side).Any(p=>p.T.Key=="factory")||AiCount(side,"refinery")<2)return StoryBattle?5:6;
-  var enemies=Enumerable.Range(0,FactionCount).Where(s=>s!=side&&Remaining(s)>0&&!HasSurrendered(s)).OrderBy(s=>Dist(Home(side),Home(s))).ToArray();
-  bool twoFronts=enemies.Length>1&&Dist(Home(side),Home(enemies[1]))<=Dist(Home(side),Home(enemies[0]))*1.3f;
+  if(!Live(side).Any(p=>p.T.Key=="factory")||AiCount(side,"refinery")<2)return StoryBattle&&!IsShimenGuard(side)?5:6;
+  var enemies=Enumerable.Range(0,FactionCount).Where(s=>AreHostile(side,s)&&Remaining(s)>0&&!HasSurrendered(s)).OrderBy(s=>Dist(Home(side),Home(s))).ToArray();
+  // The two defending forces approach each Shimen camp from the same bank.
+  bool twoFronts=!ShimenEnemy(side)&&enemies.Length>1&&Dist(Home(side),Home(enemies[1]))<=Dist(Home(side),Home(enemies[0]))*1.3f;
   int target=twoFronts?20:12;
   if(StoryBattle)target-=twoFronts?2:1;
   // Armoured guards carry more combat value than a rifle detachment. Apply the
   // modest discount only after those vehicles actually exist, never on a timer.
-  if(StoryRole(side)==CampaignRole.NorthLine)target-=Math.Min(4,AiCount(side,"tank")+AiCount(side,"ifv")+AiCount(side,"arty"));
+  if(StoryRole(side)==CampaignFaction.NorthLine)target-=Math.Min(4,AiCount(side,"tank")+AiCount(side,"ifv")+AiCount(side,"arty"));
   return target;
  }
  HashSet<Piece> MaintainHomeGuard(int side,AiBrain brain,Piece[] troops,Piece[] known){
-  brain.HomeGuard.RemoveWhere(p=>!p.Deployed||p.Side!=side||p.Entering!=null);
+  brain.HomeGuard.RemoveWhere(p=>!p.Deployed||p.Side!=side||p.Entering!=null||p.T.Key==FactionVehicles.RocketCarrier);
   var assets=Live(side).Where(p=>!p.Selling&&(p.T.Key=="hq"||p.T.Key=="refinery"||p.T.Key=="factory")).OrderBy(p=>p.T.Key=="hq"?0:p.T.Key=="refinery"?1:2).ToArray();
   if(assets.Length==0){brain.HomeGuard.Clear();return new HashSet<Piece>();}
-  var nearby=known.Where(p=>p.T.Hit>0&&assets.Any(a=>TargetDistance(p,a)<420)).ToArray();
-  if(StoryRole(side)==CampaignRole.NorthLine&&nearby.Length==0){
+  foreach(var unit in brain.HomeGuard.Where(p=>p.T.Key==FactionVehicles.FlameCarrier&&
+   brain.GuardPosts.TryGetValue(p,out var post)&&Dist(assets[0].P,post)>12*Tile).ToArray()){
+   brain.HomeGuard.Remove(unit);CancelAiMove(unit);Halt(unit);
+  }
+  var nearby=known.Where(p=>p.T.Hit>0&&assets.Any(a=>ThreatensAsset(p,a))).ToArray();
+  if(StoryRole(side)==CampaignFaction.NorthLine&&nearby.Length==0){
    int spare=brain.HomeGuard.Count-HomeGuardTarget(side);
    foreach(var unit in brain.HomeGuard.OrderBy(p=>p.T.Foot?0:1).ThenByDescending(p=>Dist(p.P,Home(side))).Take(Math.Max(0,spare)).ToArray()){brain.HomeGuard.Remove(unit);brain.GuardPosts.Remove(unit);CancelAiMove(unit);Halt(unit);}
   }
   foreach(var removed in brain.GuardPosts.Keys.Where(p=>!brain.HomeGuard.Contains(p)).ToArray())brain.GuardPosts.Remove(removed);
   var assigned=new HashSet<Piece>(brain.Wings.SelectMany(p=>p.Units));
   assigned.UnionWith(brain.FieldGuard);
-  foreach(var unit in troops.Where(p=>!assigned.Contains(p)&&!aiMovesPending.Contains(p)&&!brain.HomeGuard.Contains(p))
-   .OrderBy(p=>Dist(p.P,Home(side))+(p.T.Key=="tank"?-50:p.T.Key=="at"?-20:0))){
+  foreach(var unit in troops.Where(p=>p.T.Key!=FactionVehicles.RocketCarrier&&!assigned.Contains(p)&&!aiMovesPending.Contains(p)&&!brain.HomeGuard.Contains(p))
+   .OrderByDescending(p=>p.T.Key==FactionVehicles.FlameCarrier)
+   .ThenBy(p=>Dist(p.P,Home(side))+(p.T.Key=="tank"?-50:p.T.Key=="at"?-20:0))){
    if(brain.HomeGuard.Count>=HomeGuardTarget(side))break;
-   brain.HomeGuard.Add(unit);CancelAiMove(unit);var station=AiGuardStation(side,brain.HomeGuard.Count-1);brain.GuardPosts[unit]=station;
+   brain.HomeGuard.Add(unit);CancelAiMove(unit);var station=AiHomeGuardStation(unit,brain.HomeGuard.Count-1);brain.GuardPosts[unit]=station;
    if(nearby.Any(p=>TargetDistance(unit,p)<=unit.T.LockRange))Guard(unit);
    else if(!GuardAt(unit,station))Guard(unit);
   }
   foreach(var unit in brain.HomeGuard.Where(p=>!p.GuardHome.HasValue).ToArray()){
-   if(!GuardAt(unit,AiGuardStation(side,unit.Id)))Guard(unit);
+   if(!GuardAt(unit,AiHomeGuardStation(unit,unit.Id)))Guard(unit);
   }
   var defenders=new HashSet<Piece>(brain.HomeGuard);
   if(nearby.Length>0){
    var threat=nearby.OrderBy(p=>Dist(p.P,Home(side))).First();brain.Attacks[threat.Side]=Time;
    foreach(var unit in brain.HomeGuard){
-    var enemy=nearby.Where(p=>GuardAllows(unit,p)||TargetDistance(unit,p)<=unit.T.LockRange).OrderBy(p=>TargetDistance(unit,p)-(p.T.Key=="arty"&&!unit.T.Foot?160:0)).FirstOrDefault();
-    if(enemy!=null&&(unit.Target==null||!unit.Target.Alive||enemy.T.Key=="arty"&&unit.Target.T.Key!="arty"&&!unit.T.Foot)){
+    var threats=nearby.Where(p=>GuardAllows(unit,p)||TargetDistance(unit,p)<=unit.T.LockRange);
+    var enemy=unit.T.Key==FactionVehicles.FlameCarrier
+     ?threats.Where(p=>FlameTargetPriority(p)>0).OrderByDescending(FlameTargetPriority).ThenBy(p=>TargetDistance(unit,p)).FirstOrDefault()
+     :threats.OrderBy(p=>TargetDistance(unit,p)-(p.T.Key=="arty"&&!unit.T.Foot?160:0)).FirstOrDefault();
+    if(enemy!=null&&(unit.Target==null||!unit.Target.Alive||enemy.T.Key=="arty"&&unit.Target.T.Key!="arty"&&!unit.T.Foot||
+     unit.T.Key==FactionVehicles.FlameCarrier&&FlameTargetPriority(enemy)>FlameTargetPriority(unit.Target))){
      CancelAiMove(unit);if(!GuardAllows(unit,enemy))unit.GuardHome=unit.P;
      TakeContact(unit,enemy,ContactOrder.ReturnFire);
     }
    }
    // Local reserves reinforce the line; distant attackers do not all abandon
    // their mission in response to a single scout.
-   foreach(var unit in troops.Where(p=>!defenders.Contains(p)&&assets.Any(a=>Dist(a.P,p.P)<480)).OrderBy(p=>Dist(p.P,threat.P)).Take(Math.Max(2,nearby.Length))){
+   foreach(var unit in troops.Where(p=>!defenders.Contains(p)&&p.T.Key!=FactionVehicles.RocketCarrier&&
+    p.T.Key!=FactionVehicles.FlameCarrier&&assets.Any(a=>Dist(a.P,p.P)<480)).OrderBy(p=>Dist(p.P,threat.P)).Take(Math.Max(2,nearby.Length))){
     defenders.Add(unit);CancelAiMove(unit);if(unit.Target!=threat)Attack(unit,threat);
    }
   }else{
@@ -116,6 +138,11 @@ public partial class Campaign {
  void UpdateAiWings(int side,AiBrain brain,Piece[] known,HashSet<Piece> defenders){
   foreach(var wing in brain.Wings.ToArray()){
    wing.Units=wing.Units.Where(p=>p.Deployed&&!defenders.Contains(p)).ToArray();
+   foreach(var reserve in wing.Units.Where(p=>p.T.Key==FactionVehicles.FlameCarrier)){
+    CancelAiMove(reserve);Halt(reserve);
+   }
+   wing.Units=wing.Units.Where(p=>p.T.Key!=FactionVehicles.FlameCarrier).ToArray();
+   RecallUnescortedRockets(wing,brain.Rally);
    if(wing.Units.Length==0){brain.Wings.Remove(wing);continue;}
    float value=AiWingStrength(wing.Units);
    bool fighting=wing.Units.Any(p=>p.Target!=null&&p.Target.Alive&&TargetDistance(p,p.Target)<Math.Max(p.T.Range+3*Tile,200));
@@ -130,21 +157,21 @@ public partial class Campaign {
    if(wing.Phase==0){
     if(near<Math.Max(1,(wing.Units.Length*3+3)/4)&&Time-wing.OrderedAt<18)continue;
     wing.Phase=wing.Raid?2:1;wing.Goal=wing.Raid?wing.Objective:AiApproach(side,wing.Opponent,wing.Objective);wing.OrderedAt=Time;
-    QueueAiMarch(wing.Units,wing.Goal,true,true,true);continue;
+    QueueFactionAdvance(side,wing.Units,wing.Goal);continue;
    }
    if(wing.Phase==1){
     int armourNear=wing.Units.Count(p=>!p.T.Foot&&!aiMovesPending.Contains(p)&&Dist(p.P,wing.Goal)<180);
     if(near>=Math.Max(3,(wing.Units.Length*2+2)/3)||armourNear>=2||Time-wing.OrderedAt>65&&near>=2){
-     wing.Phase=2;wing.Goal=wing.Objective;wing.OrderedAt=Time;QueueAiMarch(wing.Units,wing.Goal,true,true,true);
+     wing.Phase=2;wing.Goal=wing.Objective;wing.OrderedAt=Time;QueueFactionAdvance(side,wing.Units,wing.Goal);
     }else if(Time-wing.OrderedAt>30&&!fighting&&!makingProgress){
      // A blocked staging site should not abort a reachable attack objective.
-     wing.Phase=2;wing.Goal=wing.Objective;wing.OrderedAt=Time;QueueAiMarch(wing.Units,wing.Goal,true,true,true);
+     wing.Phase=2;wing.Goal=wing.Objective;wing.OrderedAt=Time;QueueFactionAdvance(side,wing.Units,wing.Goal);
     }
     continue;
    }
    if(!fighting&&(near>0||Time-wing.OrderedAt>100)){
     var objective=AiObjective(side,wing.Opponent,known);
-    if(Dist(objective,wing.Goal)>3*Tile){wing.Goal=objective;wing.Objective=objective;wing.OrderedAt=Time;QueueAiMarch(wing.Units,wing.Goal,true,true,true);}
+    if(Dist(objective,wing.Goal)>3*Tile){wing.Goal=objective;wing.Objective=objective;wing.OrderedAt=Time;QueueFactionAdvance(side,wing.Units,wing.Goal);}
     else if(Time-wing.OrderedAt>120&&!makingProgress)ReturnAiWing(side,brain,wing);
    }
   }

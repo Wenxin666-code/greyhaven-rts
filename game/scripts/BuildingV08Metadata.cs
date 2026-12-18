@@ -8,6 +8,7 @@ internal sealed class BuildingV08Spec {
 }
 internal static partial class BuildingV08 {
  internal static readonly Dictionary<string,BuildingV08Spec> Specs=new Dictionary<string,BuildingV08Spec>{
+  {"relay",new BuildingV08Spec(3,3,new Rectangle(79,83,175,158),new Rectangle(0,0,1,1),PointF.Empty)},
   {"hq",SocketSpec(new BuildingV08Spec(3,2,new Rectangle(56,87,165,149),new Rectangle(0,0,1,1),new PointF(0.000000f,0.000000f)),new Dictionary<string,PointF[]>{{"signal",new PointF[]{new PointF(200.320000f,69.680460f)}}})},
   {"barracks",SocketSpec(new BuildingV08Spec(2,2,new Rectangle(74,56,104,163),new Rectangle(0,0,1,1),new PointF(0.000000f,0.000000f)),new Dictionary<string,PointF[]>{})},
   {"factory",SocketSpec(new BuildingV08Spec(3,2,new Rectangle(76,97,108,136),new Rectangle(66,147,78,97),new PointF(0.000000f,0.000000f)),new Dictionary<string,PointF[]>{{"weld",new PointF[]{new PointF(103.552000f,192.646058f)}},{"steam",new PointF[]{new PointF(193.152000f,183.479087f)}}})},

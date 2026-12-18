@@ -19,7 +19,11 @@ internal sealed class BasinSequence : ChapterSequence
     internal float Elapsed => elapsed;
     internal int ReconSide => Opening && elapsed >= firstCheckpointAt && elapsed < LookToBaseAt
         ? 1 + (int)((elapsed - firstCheckpointAt) / HoldPerCheckpoint) : 0;
-    internal float CameraZoom => ReconSide > 0 ? CheckpointZoom[ReconSide - 1] : BattlefieldView.DefaultZoom;
+    internal const float PassZoom = 1.24f;
+    private float PassShot => Departing || Complete
+        ? Math.Clamp((operation.Freight.Engine.Position.X / Campaign.Tile - 292) / 26, 0, 1) : 0;
+    internal float CameraZoom => ReconSide > 0 ? CheckpointZoom[ReconSide - 1] :
+        HarborOperation.Blend(BattlefieldView.DefaultZoom, PassZoom, PassShot);
     internal float OpeningShade
     {
         get
@@ -37,8 +41,8 @@ internal sealed class BasinSequence : ChapterSequence
         this.world = world;
         operation = world.BasinOperation;
         operation.BeginArrival();
-        world.RevealBasinScene(RiverbendMap.PortPoint(2, 115), Campaign.Tile * 20);
-        world.RevealBasinScene(BasinOperation.Layby, Campaign.Tile * 17);
+        world.RevealSceneGround(RiverbendMap.PortPoint(2, 115), Campaign.Tile * 20);
+        world.RevealSceneGround(BasinOperation.Layby, Campaign.Tile * 17);
     }
 
     internal override bool Opening => stage == Stage.Opening;
@@ -47,29 +51,33 @@ internal sealed class BasinSequence : ChapterSequence
     internal override bool ResultReady => Complete || Departing && operation.Freight.DepartureProgress >= .5f;
     internal override bool CanTakeCommand => Opening && elapsed >= HandoffAt;
     internal override Piece CommandVehicle => operation.CommandVehicle;
-    internal override float Fog => 1;
-    internal string OpeningSpeaker => ReconSide > 0 ? "无线电 · 先遣侦察组"
-        : elapsed >= 4.55f && elapsed < firstCheckpointAt ? "无线电 · 换装站值班员" : Speaker;
-    internal string ClosingSpeaker => runningTime <= 0 ? Speaker
-        : runningTime < 4.6f ? "无线电 · 换装站值班员"
-        : runningTime < 11.8f ? "无线电 · 周砚 / 工程官" : Speaker;
-    internal override string Caption => Opening
-        ? elapsed < 4.55f ? BasinOperation.OpeningRadio : elapsed < firstCheckpointAt ? BasinOperation.LoadingRadio
-            : ReconSide is int side && side > 0 ? CheckpointCaption(side) : BasinOperation.StagingRadio
-        : runningTime <= 0 ? BasinOperation.ClearRailRadio : runningTime < 4.6f ? BasinOperation.EndRadio
-            : runningTime < 11.8f ? BasinOperation.LeadRadio : runningTime < 16.8f ? BasinOperation.GoToRelayRadio : "";
+    internal override float Fog => PassShot > .03f ? 0 : 1;
+    private const float LeadRadioAt = 3.2f, RelayRadioAt = 14.2f, ClosingRadioEndsAt = 22f;
+
+    private (string Text, float Until) CurrentRadio
+    {
+        get
+        {
+            if (Opening)
+            {
+                if (elapsed < 4.55f) return (BasinOperation.OpeningRadio, 4.55f);
+                if (elapsed < firstCheckpointAt) return (BasinOperation.BlockadeRadio, firstCheckpointAt);
+                int side = ReconSide;
+                return side > 0 ? (BasinOperation.ReconRadio(side), firstCheckpointAt + side * HoldPerCheckpoint)
+                    : (BasinOperation.StagingRadio, HandoffAt);
+            }
+            if (!Departing || !operation.Freight.RouteClear) return ("", 0);
+            if (runningTime < LeadRadioAt) return (BasinOperation.ClearRailRadio, LeadRadioAt);
+            if (runningTime < RelayRadioAt) return (BasinOperation.LeadRadio, RelayRadioAt);
+            return runningTime < ClosingRadioEndsAt ? (BasinOperation.GoToRelayRadio, ClosingRadioEndsAt) : ("", 0);
+        }
+    }
+
+    internal override string Caption => CurrentRadio.Text;
+    internal override float CaptionSecondsLeft => CurrentRadio.Until - (Opening ? elapsed : runningTime);
     internal override string FieldRadio => operation.Guidance;
     internal override string Failure => "先遣队失去作战能力，补给列车仍停在换装站。";
     internal override string[] Debrief => new[] { "铁路已恢复通行，首列补给车正开往石门。", "五份调度令归档，先遣队转赴雾脊中继站查证。" };
-
-    private string CheckpointCaption(int side) => side switch
-    {
-        1 => "北线驻防军守着北坡道口。墙砌在钢轨上，列车到这儿就得停。",
-        2 => "白石警卫队守着装矿道口。出站的铁轨也堵了，矿车还在跑。",
-        3 => "铁轨卫队封了折返道岔。去南堤的列车都得打这儿过。",
-        4 => "南岸防卫队的碉堡贴着正线。过南堤得从他们眼皮底下走。",
-        _ => "边境独立旅守着石门东道口。过了这道卡，前面就是石门。"
-    };
 
     internal Point CheckpointGate(int side)
     {
@@ -92,7 +100,7 @@ internal sealed class BasinSequence : ChapterSequence
         stage = Stage.Closing;
         operation.BeginFreightDeparture();
         closingCamera = lastConvoyReveal = operation.Freight.Engine.Position;
-        world.RevealBasinScene(closingCamera, Campaign.Tile * 24);
+        world.RevealSceneGround(closingCamera, Campaign.Tile * 24);
         elapsed = 0;
         return true;
     }
@@ -108,10 +116,10 @@ internal sealed class BasinSequence : ChapterSequence
             if (side > revealedCheckpoint)
             {
                 revealedCheckpoint = side;
-                world.RevealBasinScene(CheckpointGate(side), Campaign.Tile * 19);
-                world.RevealBasinScene(world.Home(side), Campaign.Tile * 12);
+                world.RevealSceneGround(CheckpointGate(side), Campaign.Tile * 19);
+                world.RevealSceneGround(world.Home(side), Campaign.Tile * 12);
                 float midpointRadius = side == 4 ? 30 * Campaign.Tile : 16 * Campaign.Tile;
-                world.RevealBasinScene(HarborOperation.Glide(CheckpointGate(side), world.Home(side), .5f), midpointRadius);
+                world.RevealSceneGround(HarborOperation.Glide(CheckpointGate(side), world.Home(side), .5f), midpointRadius);
             }
             world.Tick(step);
             operation.AdvanceArrival(step);
@@ -136,10 +144,10 @@ internal sealed class BasinSequence : ChapterSequence
             closingCamera = HarborOperation.Glide(closingCamera, lead, step * 7);
             if (Campaign.Dist(lastConvoyReveal, convoy) >= Campaign.Tile * 3)
             {
-                world.RevealBasinScene(convoy, Campaign.Tile * 23);
+                world.RevealSceneGround(convoy, Campaign.Tile * 23);
                 lastConvoyReveal = convoy;
             }
-            if (operation.Freight.AtEnd)
+            if (operation.Freight.AtEnd && runningTime >= ClosingRadioEndsAt)
                 stage = Stage.Result;
         }
     }
@@ -148,7 +156,7 @@ internal sealed class BasinSequence : ChapterSequence
 
     internal override Point Camera()
     {
-        if (Departing || Complete) return closingCamera;
+        if (Departing || Complete) return HarborOperation.Glide(closingCamera, RiverbendMap.BasinExitView, PassShot);
         if (elapsed < firstCheckpointAt)
             return HarborOperation.Glide(operation.ConvoyFocus, OpeningPanTarget, elapsed / 4.7f);
         if (ReconSide is int side && side > 0)

@@ -21,10 +21,11 @@ public class TypeInfo {
  public bool IsWall => Key=="wall";
  public bool IsOilDerrick => Key=="oilwell";
  internal bool CountsForElimination => !IsWall&&!IsOilDerrick;
- public bool Defense {get{return Key=="post"||Key=="bunker"||IsWall;}}
- public bool Civilian {get{return Key=="residence"||Key=="shop"||Key=="municipal";}}
- public int FoundationWidth {get{return Key=="post"||IsWall?1:Key=="hq"||Key=="factory"||Key=="shop"||Key=="municipal"||Key=="relay"?3:2;}}
- public int FoundationHeight {get{return Key=="post"||IsWall?1:Key=="municipal"||Key=="relay"?3:2;}}
+ public bool Defense {get{return Key=="post"||Key=="bunker"||IsWall||HighlandFixed;}}
+ public bool Civilian {get{return Key=="residence"||Key=="shop"||Key=="municipal"||Key=="warehouse";}}
+ public bool HighlandFixed => Key is "beacon" or "grand";
+ public int FoundationWidth {get{return HighlandFixed?4:Key=="warehouse"?7:Key=="post"||IsWall?1:Key=="hq"||Key=="factory"||Key=="shop"||Key=="municipal"||Key=="relay"?3:2;}}
+ public int FoundationHeight {get{return HighlandFixed?4:Key=="post"||IsWall?1:Key=="municipal"||Key=="relay"||Key=="warehouse"?3:2;}}
  public bool Building {get{return Speed==0;}} public bool Foot {get{return Key=="squad"||Key=="at"||Key=="engineer"||Key=="sniper";}}
  public TypeInfo(string key,string name,string from,int price,int hp,int hit,int range,int size,float speed,float time,float reload){
   Key=key;Name=name;Producer=from;Price=price;Hp=hp;Hit=hit;Range=range;Size=size;Speed=speed;Seconds=key=="hq"?time:Math.Max(.5f,price*.042f);Reload=reload;
@@ -101,9 +102,17 @@ public partial class Campaign {
   new TypeInfo("mcv","工程车","factory",55),
   new TypeInfo("refinery","矿石精炼厂","hq",136),
   new TypeInfo("miner","采矿车","factory",44)};
- public static readonly TypeInfo[] CivilTypes={new TypeInfo("residence","民居","",0,550,0,0,108,0,1,0),new TypeInfo("shop","商住楼","",0,720,0,0,132,0,1,0),new TypeInfo("municipal","镇公所","",0,1050,0,0,150,0,1,0)};
+ public static readonly TypeInfo[] CivilTypes={new TypeInfo("residence","民居","",0,550,0,0,108,0,1,0),new TypeInfo("shop","商住楼","",0,720,0,0,132,0,1,0),new TypeInfo("municipal","镇公所","",0,1050,0,0,150,0,1,0),
+  new TypeInfo("warehouse","货运库房","",0,720,0,0,132,0,1,0)};
  static readonly TypeInfo oilDerrickType=new TypeInfo("oilwell","油田","",102);
- public static TypeInfo Info(string k){return Array.Find(Types,t=>t.Key==k)??Array.Find(CivilTypes,t=>t.Key==k)??(k=="relay"?RelayType:k=="oilwell"?oilDerrickType:null);}
+ public static TypeInfo Info(string k)=>Array.Find(Types,t=>t.Key==k)??Array.Find(CivilTypes,t=>t.Key==k)??(k switch{
+  "relay"=>RelayType,
+  "grand"=>GrandType,"beacon"=>BeaconType,
+  "oilwell"=>oilDerrickType,
+  FactionVehicles.RocketCarrier=>FactionVehicles.RocketType,
+  FactionVehicles.FlameCarrier=>FactionVehicles.FlameType,
+  _=>null
+ });
  public readonly List<Piece> Units=new List<Piece>();public readonly List<Shot> Shots=new List<Shot>();
  public readonly Site[] Sites;
  public Site Harbor {get{return Sites.Length==0?null:Sites[0];}}
@@ -111,13 +120,18 @@ public partial class Campaign {
  int seq;float nextEnemyDecision=1,nextWave=92;
  public readonly bool Tutorial,Assisted;
  public int Lesson,InfantryDelivered,VehiclesDelivered;public Piece LastOrder,LastReady;public float ReadyAt;
- public Campaign(bool tutorial=false,bool assisted=false,bool riverbend=false,bool island=false,bool relay=false,bool chapterOne=false,bool basin=false){
-  River=basin?RiverbendMap.Basin():chapterOne?RiverbendMap.ChapterOne():relay?RiverbendMap.Relay():riverbend||island?new RiverbendMap(island):null;
+ public Campaign(bool tutorial=false,bool assisted=false,bool riverbend=false,bool island=false,bool relay=false,bool chapterOne=false,bool basin=false)
+  :this(basin?RiverbendMap.Basin():chapterOne?RiverbendMap.ChapterOne():relay?RiverbendMap.Relay():riverbend||island?new RiverbendMap(island):null,tutorial,assisted,chapterOne){ }
+ Campaign(RiverbendMap map,bool tutorial=false,bool assisted=false,bool chapterOne=false){
+  River=map;
   var port=RiverbendMap.HarborOffice;
   Sites=chapterOne?new[]{new Site("港务中心",port.X*Tile,(port.Y+5)*Tile,(port.X-1)*Tile,(port.Y-1)*Tile)}:
    River!=null?new Site[0]:new[]{new Site("港务中心",1330,292,1265,227)};
   discovered=new bool[MaxFactions,MapFogCols,MapFogRows];
   Tutorial=tutorial||chapterOne;Assisted=assisted||Tutorial;if(Assisted){Funds[0]=ReferenceBalance.TutorialCredits;nextWave=175;}
+  if(River?.IsShimenArrival==true){SetupShimenArrival();return;}
+  if(HighlandMission){SetupHighland();RevealStartingOre();Reveal();return;}
+  if(ShimenMission){SetupShimenBattle();RevealStartingOre();Reveal();return;}
   if(chapterOne){SetupFirstChapter();Reveal();return;}
   if(River!=null){SetupRiverbend();RevealStartingOre();Reveal();return;}
   Spawn("mcv",0,152,514);Spawn("squad",0,214,418);Spawn("squad",0,258,410);
@@ -128,17 +142,19 @@ public partial class Campaign {
  public static float Dist(PointF a,PointF b){return (float)Math.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Y-b.Y)*(a.Y-b.Y));}
  public Piece Spawn(string k,int side,float x,float y){
   var t=Info(k);int dir=side==0?3:13;
-  var o=new Piece{Id=++seq,T=t,Side=side,P=new PointF(x,y),Hp=t.Hp,Mining=k=="miner",Turn=dir,TurretTurn=dir,Dir=dir};if(t.Building){o.P=Middle(Footprint(t,o.P));o.Dir=0;o.Turn=0;Changed();}Units.Add(o);return o;
+  var o=new Piece{Id=++seq,T=t,Side=side,P=new PointF(x,y),Hp=t.Hp,Mining=k=="miner",Turn=dir,TurretTurn=dir,Dir=dir};if(t.Building){if(!t.HighlandFixed)o.P=Middle(Footprint(t,o.P));o.Dir=0;o.Turn=0;Changed();}Units.Add(o);return o;
  }
  public IEnumerable<Piece> Live(int side){return Units.Where(o=>o.Side==side&&o.Deployed);}
  public int Power(int side){return PowerProduced(side)-PowerRequired(side);}
  public int PowerProduced(int side){return Live(side).Where(o=>o.T.Energy>0).Sum(o=>(int)(o.T.Energy*o.Hp/o.T.Hp));}
  public int PowerRequired(int side){return -Live(side).Where(o=>o.T.Energy<0).Sum(o=>o.T.Energy);}
  public float PowerProductionRate(int side){int need=PowerRequired(side),have=PowerProduced(side);return have>=need?1:Math.Max(.5f,Math.Min(.8f,have/(float)Math.Max(1,need)));}
- public bool Visible(Piece o){return o.Side==0||Explored(0,o.P);}
- internal static float Sight(Piece p){return p.T.SightCells*Tile;}
+ public bool Visible(Piece o){return o.Side==0||VisibleTo(0,o);}
+ internal float Sight(Piece p){float sight=p.T.SightCells*Tile;return HasRelayDefenseBonus(p)?Math.Max(sight,CombatRange(p)):sight;}
  public const int ProductionQueueLimit=30;
  public string Require(TypeInfo t,int side){
+  if((t.Key is FactionVehicles.RocketCarrier or FactionVehicles.FlameCarrier) &&
+     SignatureVehicle(side)?.Key!=t.Key)return "该部队的专用车辆";
   if(!Live(side).Any(p=>p.T.Key==t.Producer))return "需要"+(t.Producer==""?"工程车":Info(t.Producer).Name);
   if(t.IsWall&&!Live(side).Any(p=>p.T.Key=="barracks"))return "需要兵营";
   if(t.Key=="sniper"&&!Live(side).Any(p=>p.T.Key=="radar"))return "需要兵营和雷达站";
@@ -178,8 +194,8 @@ public partial class Campaign {
   return Move(o,p,attack,null);
  }
  bool Move(Piece o,PointF p,bool attack,RectangleF[] traffic,float padding=0){
-  if(!o.Deployed||o.T.Building||!ParkingAllowed(o.Side,p)||NeutralParkingBlocked(o,p))return false;
-  if(traffic==null&&!o.T.Foot&&o.Side>=0)traffic=MineTraffic(o,p,ParkedNeutral);
+  if(!o.Deployed||o.T.Building||!ParkingAllowed(o.Side,p)||!ResolveParking(o,ref p))return false;
+  traffic??=MarchTraffic(o,p);
   if(!PlanRoute(o,p,traffic,padding:padding))return false;
   ReleaseInfantry(o);ClearMission(o);o.Mining=false;o.Dock=null;o.DockReserved=false;o.DockTicket=0;o.DockRetryAfter=0;o.DockBlockedFor=0;o.Unload=0;o.FirePoint=null;o.Formation=null;o.Target=null;o.Contact=ContactOrder.None;o.ResumeMarch=false;o.Advancing=attack;o.Goal=p;return true;
  }
@@ -217,7 +233,7 @@ public partial class Campaign {
  }
  void Kill(Piece o){if(HarborOperation!=null)HarborOperation.ClearTruckBarrier(o);if(o.T.Building){TransferProduction(o);Changed();}o.Hp=0;o.Path.Clear();o.Queue.Clear();if(o.T.Garrison)EvacuateHouse(o);else foreach(var c in Units.Where(c=>c.Carrier==o)){c.Carrier=null;c.P=o.P;c.Hp=0;}
   if(o.Side==0)Radio=o.T.Name+"已损失。";}
- static float Bearing(PointF from,PointF to){return (float)(Math.Atan2(to.X-from.X,to.Y-from.Y)*8/Math.PI+16)%16;}
+ internal static float Bearing(PointF from,PointF to){return (float)(Math.Atan2(to.X-from.X,to.Y-from.Y)*8/Math.PI+16)%16;}
  static float RotateToward(ref float angle,float heading,float dt){
   float diff=(heading-angle+24)%16-8,seconds=Math.Abs(diff)/15;
   angle=seconds<=dt?heading:(angle+Math.Sign(diff)*dt*15+16)%16;
@@ -259,6 +275,7 @@ public partial class Campaign {
   if(o.T.Key=="refinery")RunRefinery(o,dt);
   if(o.Mining)RunMiner(o,dt);
   TickBuildingRepair(o,dt);
+  if(HighlandMission&&HighlandControl(o,dt))return;
   if(o.Queue.Count>0&&!o.ProductionPaused){
    var t=o.Queue.Peek();
    // Snap sub-millisecond rounding residue at the end of a production step.
@@ -270,7 +287,7 @@ public partial class Campaign {
     var u=Spawn(t.Key,o.Side,position.X,position.Y);
     u.Dir=outlet.Dir;u.Turn=outlet.Dir;u.TurretTurn=u.Turn;u.Rollout=.6f;outlet.Door=1;
     o.Work=0;o.WorkPaid=0;o.Queue.Dequeue();
-    if(u.T.Key!="miner")RallyNewUnit(outlet,u);
+    if(u.T.Key!="miner"&&!JoinHighlandColumn(u))RallyNewUnit(outlet,u);
     if(o.Side==0){
      LastReady=u;ReadyAt=Time;if(Time-lastStrike>3)SetEvent(u.P,u.T.Name+"出列");
      if(t.Key=="squad")InfantryDelivered++;
@@ -302,12 +319,12 @@ public partial class Campaign {
    }
   }
  }
- bool VisibleTo(int side,Piece e){return Explored(side,e.P);}
+ internal bool VisibleTo(int side,Piece e){return Explored(side,e.P);}
  public int Remaining(int side){return Units.Count(o=>o.Alive&&o.Side==side&&o.T.CountsForElimination);}
  void EnemyOrders(int side=1){
   if(River!=null){SmartTactics(side,true);return;}
-  var known=Units.Where(o=>o.Side>=0&&o.Side!=side&&o.Alive&&o.Carrier==null&&!o.T.IsWall&&Explored(side,o.P)).ToArray();
-  var beach=River==null?new PointF(152,514):Enumerable.Range(0,3).Where(s=>s!=side&&Remaining(s)>0).Select(Home).OrderBy(p=>Dist(p,Home(side))).FirstOrDefault();
+  var known=Units.Where(o=>AreHostile(side,o.Side)&&o.Alive&&o.Carrier==null&&!o.T.IsWall&&Explored(side,o.P)).ToArray();
+  var beach=River==null?new PointF(152,514):Enumerable.Range(0,3).Where(s=>AreHostile(side,s)&&Remaining(s)>0).Select(Home).OrderBy(p=>Dist(p,Home(side))).FirstOrDefault();
   foreach(var unit in Live(side).Where(o=>!o.T.Building&&o.T.Hit>0&&o.Entering==null)){
    if(unit.Target!=null&&unit.Target.Alive)continue;
    var target=known.OrderBy(o=>Dist(unit.P,o.P)).FirstOrDefault();
@@ -327,19 +344,25 @@ public partial class Campaign {
    power[unit.Side]+=energy>0?(int)(energy*unit.Hp/unit.T.Hp):energy;
   }
   // Production appends units. As before, their first update is on the next tick.
+  if(HighlandMission)MeasurePassBatteries();
   int count=Units.Count;
   for(int i=0;i<count;i++){var o=Units[i];var before=o.P;UnitTick(o,dt,o.Side<0||power[o.Side]>=0);if(o.Alive&&o.Carrier==null){float travel=Dist(before,o.P);o.Travel+=travel;if(travel>.001f)o.MovedAt=VisualTime;TrackRouteProgress(o);o.StalledFor=o.Path.Count>0&&travel<o.T.Speed*dt*.15f?o.StalledFor+dt:Math.Max(0,o.StalledFor-dt*2);}}
-  TickAiMarchRequests();CheckEnemySurrender(dt);
+  HeavySupport?.AdvanceBattle(dt/MatchTempo.DefaultRate);
+  if(!HighlandMission){TickAiMarchRequests();CheckEnemySurrender(dt);}
   BasinOperation?.TickOilIncome();
-  BasinOperation?.Orders.Collect(this);
-  if(RelayMission)TickRelayObjective(dt);else{Lost=Remaining(0)==0;Won=!Lost&&!Units.Any(o=>o.Alive&&o.Side>0&&o.T.CountsForElimination);}
-  if(Won||Lost){OutcomeAt=VisualTime;return;}
+  TickMissionObjectives(dt);
+  if(Won||Lost||HighlandMission)return;
   if(!Tutorial&&River!=null&&BasinOperation?.CommandTaken!=false)TickStrategicAis();
   else if(!Tutorial&&Time>=nextEnemyDecision){nextEnemyDecision=Time+2;EnemyEconomy(1);}
   if(!Tutorial&&River==null&&Time>=nextWave){EnemyOrders(1);nextWave=Time+54*(Assisted?1.5f:1);}
   if(Tutorial)AdvanceLesson();
   if(RiverbendOperation!=null)RiverbendOperation.UpdateBattleGuidance();
   TickStoryIntelligence();
+ }
+ void TickMissionObjectives(float dt){
+  BasinOperation?.Orders.Collect(this);
+  if(HighlandMission)TickHighland(dt);else if(RelayMission)TickRelayObjective(dt);else if(ShimenMission)TickShimenObjective();else{Lost=Remaining(0)==0;Won=!Lost&&!Units.Any(o=>o.Alive&&o.Side>0&&o.T.CountsForElimination);}
+  if(Won||Lost)OutcomeAt=VisualTime;
  }
 }
 }

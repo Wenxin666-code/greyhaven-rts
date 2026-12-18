@@ -12,7 +12,7 @@ public partial class HarborGame
     private void MakeManual(Control front)
     {
         rulesPanel = Page(front);
-        Bold(rulesPanel, "规则介绍", 58, 79, 420, 65, 44);
+        Bold(rulesPanel, "规则介绍", 58, 79, 235, 65, 44);
         Bold(rulesPanel, "FIELD MANUAL   /   GREYHAVEN", 61, 145, 420, 26, 14).Modulate = Gold;
         var book = SteelPanel(rulesPanel, 318, 83, 1082, 649);
         manualTitle = Bold(book, "", 29, 16, 900, 42, 28);
@@ -108,7 +108,7 @@ public partial class HarborGame
     private void ShowManualPage(int page)
     {
         manualIndex = (page + ManualTitles.Length) % ManualTitles.Length;
-        manualTitle.Text = ManualTitles[manualIndex];
+        WriteCopy(manualTitle, ManualTitles[manualIndex]);
         for (int i = 0; i < manualPages.Length; i++)
         {
             manualPages[i].Visible = i == manualIndex;

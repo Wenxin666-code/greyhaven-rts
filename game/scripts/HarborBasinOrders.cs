@@ -14,7 +14,9 @@ public partial class HarborGame
     private Label roadOrderProgress, roadOrderReference, roadOrderTime;
     private RichTextLabel roadOrderDirective, roadOrderOrigin, roadOrderCheckpoint, roadOrderRadioText;
     private Button roadOrderNext;
-    private bool HasRoadOrders => started && !world.Lost && !SceneRunning && world.BasinOperation?.Orders.UnreadCount > 0;
+    private bool roadOrderRadioShown;
+    private bool HasRoadOrders => started && !world.Lost && !SceneRunning &&
+        world.HeavySupport?.ShowingImpact != true && world.BasinOperation?.Orders.UnreadCount > 0;
     private bool ReadingRoadOrder => HasRoadOrders || roadOrderPhase != RoadOrderPhase.Hidden;
 
     private void MakeRoadOrderPanel()
@@ -24,11 +26,13 @@ public partial class HarborGame
         ui.AddChild(roadOrderOverlay);
         roadOrderOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
+        AddButton(roadOrderOverlay, "跳过  Tab", 1331, 9, 124, 31, SkipOrderPresentation, 15, compact:true);
         roadOrderRadio = Strip(roadOrderOverlay, "#202c32f5", "#ac925f");
         roadOrderRadio.Visible = false;
         roadOrderRadio.MouseFilter = Control.MouseFilterEnum.Ignore;
-        Bold(roadOrderRadio, ChapterSequence.Speaker, 15, 5, 420, 20, 13).Modulate = Gold;
-        roadOrderRadioText = Paragraph(roadOrderRadio, 15, 28, 730, 53, 17);
+        orderFace = RadioPortrait.Mount(roadOrderRadio, view.Art, 20);
+        Bold(roadOrderRadio, ChapterSequence.Speaker, 15 + RadioInset, 5, 420, 20, 13).Modulate = Gold;
+        roadOrderRadioText = Paragraph(roadOrderRadio, 15 + RadioInset, 28, 730, 100, 17);
 
         roadOrderPaper = new Control { Size = OrderPaperSize, PivotOffset = OrderPaperSize * .5f,
             MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -116,24 +120,32 @@ public partial class HarborGame
         var orders = world.BasinOperation.Orders;
         var (document, from) = orders.Current;
         var file = BasinRoadOrder.All[document - 1];
-        roadOrderProgress.Text = $"缴获文件  {orders.ReadCount + 1} / {BasinRoadOrder.All.Length}";
+        WriteCopy(roadOrderProgress, $"已缴获文件  {orders.ReadCount + 1} 份");
         string holder = world.StoryFactionName(from);
         string recipient = world.StoryFactionName(document);
         ColorParagraph(roadOrderOrigin, from == document ? $"缴获自 {holder}"
             : $"缴获自 {holder} · 原收报方 {recipient}", onPaper: true);
         ColorParagraph(roadOrderCheckpoint, $"{file.Checkpoint} · {recipient}", onPaper: true);
-        roadOrderReference.Text = file.Reference;
-        roadOrderTime.Text = $"收报  {file.Time}";
+        WriteCopy(roadOrderReference, file.Reference);
+        WriteCopy(roadOrderTime, $"收报  {file.Time}");
         ColorParagraph(roadOrderDirective, file.Directive, onPaper: true);
-        if (orders.ReadCount == 0)
-            ColorParagraph(roadOrderRadioText, $"指挥官，刚从{holder}缴到这份调度令。我还以为路是他们自己封的。\n您看，转发栏写的是雾脊。原件收好，回头让周砚对一下。");
-        roadOrderNext.Text = orders.UnreadCount > 1 ? "下一份  Enter" : world.Won ? "合上文件  Enter" : "返回战场  Enter";
+        bool firstOrder = orders.ReadCount == 0;
+        bool conflictPair = !firstOrder && orders.IsConflictPair;
+        roadOrderRadioShown = firstOrder || conflictPair;
+        if (firstOrder)
+            ColorParagraph(roadOrderRadioText, $"指挥官，这是从{holder}手里搜出来的调度令。咱们带着司令部的撤卡令，他们手里却是雾脊转出来的封线令，收报时间还在九点半断线之前。\n前面那几家搞不好也收到了这种东西。先打通铁路，沿路留心搜一下，回头一并查清楚。");
+        else if (conflictPair)
+            ColorParagraph(roadOrderRadioText, "指挥官，你把这两份放一块看。041 刚把白石的通行单作废，隔了三分钟，042 又催着白石照原单去闯北坡。两份都从雾脊转过来的，哪有这么巧的事？");
+        if (roadOrderRadioShown) orderFace.Present(RadioFace.Xu, roadOrderRadioText.GetParsedText());
+        WriteCopy(roadOrderNext, orders.UnreadCount > 1 ? "下一份  Enter" : world.Won ? "合上文件  Enter" : "返回战场  Enter");
     }
 
     private void UpdateRoadOrderPanel()
     {
         if (HasRoadOrders && roadOrderPhase == RoadOrderPhase.Hidden)
         {
+            // The overlay suspends the field observer before it can announce this handoff.
+            Feedback(world.HasSurrendered(world.BasinOperation.Orders.Current.From) ? "withdraw" : "objective");
             ChangeRoadOrderPhase(RoadOrderPhase.Arriving);
             CancelDrag();
             rightHeld = false;
@@ -159,10 +171,10 @@ public partial class HarborGame
         roadOrderPaper.Rotation = (roadOrderPhase == RoadOrderPhase.TurningOut ? -.07f : .045f) * (1 - progress);
         roadOrderPaper.Scale = Vector2.One * (.965f + .035f * progress);
         roadOrderPaper.Modulate = new Color(1, 1, 1, progress);
-        roadOrderRadio.Visible = world.BasinOperation.Orders.ReadCount == 0;
+        roadOrderRadio.Visible = roadOrderRadioShown;
         if (roadOrderRadio.Visible)
         {
-            Position(roadOrderRadio, roadOrderPaper.Position.X, Math.Max(6, roadOrderPaper.Position.Y - 91), OrderPaperSize.X, 82);
+            Position(roadOrderRadio, roadOrderPaper.Position.X - RadioInset / 2, Math.Max(6, roadOrderPaper.Position.Y - 137), OrderPaperSize.X + RadioInset, 128);
             roadOrderRadio.Modulate = roadOrderPaper.Modulate;
         }
         roadOrderNext.Disabled = roadOrderPhase != RoadOrderPhase.Ready;
@@ -170,6 +182,7 @@ public partial class HarborGame
 
     private void ChangeRoadOrderPhase(RoadOrderPhase phase)
     {
+        if (phase == RoadOrderPhase.TurningOut) Feedback("page");
         roadOrderPhase = phase;
         roadOrderElapsed = 0;
         if (phase is RoadOrderPhase.Hidden or RoadOrderPhase.Ready) stepper.Reset();
@@ -206,6 +219,16 @@ public partial class HarborGame
                 break;
         }
         UpdateRoadOrderPanel();
+    }
+
+    private void SkipOrderPresentation()
+    {
+        if (!ReadingRoadOrder || paused) return;
+        var orders = world.BasinOperation.Orders;
+        while (orders.UnreadCount > 0) orders.Acknowledge();
+        ChangeRoadOrderPhase(RoadOrderPhase.Hidden);
+        UpdateInterface();
+        view.QueueRedraw();
     }
 
     private void AcknowledgeRoadOrder()

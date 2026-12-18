@@ -16,7 +16,7 @@ public partial class HarborGame
         exitConfirmation.AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
-        bool showSaveNotice = started && !Finished && chapterSavesEnabled;
+        bool showSaveNotice = started && !Finished && chapterSavesEnabled && chapterPreview == ChapterPreview.None;
         float noticeHeight = showSaveNotice ? 32 : 0;
         float halfHeight = (216 + noticeHeight) / 2;
         var dialog = Strip(shade, "#1f302f", "#a2b398");

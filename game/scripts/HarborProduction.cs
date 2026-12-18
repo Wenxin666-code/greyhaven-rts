@@ -57,6 +57,8 @@ public partial class HarborGame
         locateReady = AddButton(queueSummary, "定位最新单位", 0, 101, 152, 29, LocateReady, 12);
         selectionText = LabelAt(queueSummary, "", 2, 135, 149, 21, 10);
         selectionText.ClipText = true;
+        selectionText.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        selectionText.MouseFilter = Control.MouseFilterEnum.Pass;
         selectionText.Modulate = Teal;
 
         queueBoard = Strip(panel, "#17262b", "#57665f");
@@ -134,6 +136,7 @@ public partial class HarborGame
     private void SetTab(int tab)
     {
         if (!CanControl) return;
+        Feedback(activeTab == tab ? "click" : "page");
         activeTab = tab;
         queueOpen = false;
         structureTool = StructureTool.None;
@@ -143,6 +146,8 @@ public partial class HarborGame
 
     private void CancelMapMode()
     {
+        if (structureTool != StructureTool.None || placing != null || beaconMode || selected.Count != 0)
+            Feedback("cancel");
         if (structureTool != StructureTool.None) structureTool = StructureTool.None;
         else if (placing != null) placing = null;
         else if (beaconMode) beaconMode = false;
@@ -159,6 +164,7 @@ public partial class HarborGame
     {
         if (!CanControl) return;
         structureTool = structureTool == tool ? StructureTool.None : tool;
+        Feedback(structureTool == StructureTool.None ? "cancel" : "select");
         placing = null;
         world.Radio = structureTool == StructureTool.Sell ? "出售模式：点己方建筑，右键退出。" :
             structureTool == StructureTool.Repair ? "维修模式：点受损建筑开关维修，右键退出。" : "已退出建筑工具。";
@@ -184,14 +190,15 @@ public partial class HarborGame
         for (int i = 0; i < tabs.Count; i++) SetLit(tabs[i], !queueOpen && activeTab == i);
 
         if (queueOpen) { RefreshQueue(); return; }
-        foreach (var type in Campaign.Types)
+        var roster = world.ProductionRoster(0);
+        foreach (var type in roster)
         {
             string reason = world.Require(type, 0);
             if (reason == null || reason.Contains("队列已满") || world.Construction(type) != null)
                 seenCards.Add(type.Key);
         }
         if (world.Live(0).Any(p => p.T.Key == "barracks")) seenCards.Add("sniper");
-        var cards = Campaign.Types.Where(t => t.Key != "hq" && seenCards.Contains(t.Key) && (activeTab switch
+        var cards = roster.Where(t => t.Key != "hq" && seenCards.Contains(t.Key) && (activeTab switch
         {
             0 => t.Building && !t.Defense,
             1 => t.Defense,
@@ -207,7 +214,7 @@ public partial class HarborGame
 
         var producers = world.Live(0).Where(p => p.Queue.Count > 0).ToArray();
         int pending = producers.Sum(p => p.Queue.Count) + Enumerable.Range(0, 2).Count(c => world.Construction(0, c) != null);
-        pendingCount.Text = $"排产 {pending} / {producers.Count(p => !p.ProductionPaused)}线";
+        WriteCopy(pendingCount, $"排产 {pending} / {producers.Count(p => !p.ProductionPaused)}线");
         var building = activeTab < 2 ? world.Construction(0, activeTab) : null;
         if (building != null) ShowProductionCard(currentOrder, building.Type);
         else
@@ -233,20 +240,20 @@ public partial class HarborGame
             : active ? world.QueueState(source, speed) : enabled ? "$ " + type.Price : reason;
         float progress = job != null ? job.Work / type.Seconds : active ? source.Work / type.Seconds : 0;
         ShowTile(tile, type, text, progress, count, enabled, job?.Ready == true, placing == type || world.LessonKey == type.Key);
-        tile.Plate.TooltipText = type.Name + "   $" + type.Price + "\n" +
+        Tip(tile.Plate, type.Name + "   $" + type.Price + "\n" +
             (reason ?? (type.Building ? "左键生产或放置，右键暂停／取消" : "左键排产，右键减单／暂停")) +
             (type.IsWall ? "\n占地 1 格；同一直线可补齐最多 4 格。"
-                : $"\n生命 {type.Hp}    视野 {type.SightCells} 格");
+                : $"\n生命 {type.Hp}    视野 {type.SightCells} 格"));
     }
 
     private void ShowTile(ProductionTile tile, TypeInfo type, string text, float progress, int count, bool enabled, bool ready, bool lit)
     {
         if (tile.Type != type) tile.Portrait.Texture = type == null ? null : view.Art.Portrait(type);
         tile.Type = type;
-        if (type == null) tile.Plate.TooltipText = "";
-        tile.Name.Text = type?.Name ?? "";
+        if (type == null) Tip(tile.Plate, "");
+        WriteCopy(tile.Name, type?.Name ?? "");
         tile.Name.Modulate = enabled ? Pale : Dim;
-        tile.Status.Text = !ready ? text : "";
+        WriteCopy(tile.Status, !ready ? text : "");
         tile.Status.Modulate = enabled ? Gold : Dim;
         tile.Ready.Visible = tile.ReadyPlate.Visible = ready;
         tile.Count.Text = count > 0 ? count.ToString() : "";
@@ -280,7 +287,7 @@ public partial class HarborGame
             .OrderByDescending(p => p.Queue.Count > 0).ThenBy(p => p.Id).ToArray();
         var source = queueSources.FirstOrDefault(p => p.Id == queueId) ?? queueSources.FirstOrDefault();
         queueId = source?.Id ?? 0;
-        queueTitle.Text = source == null ? "无生产线" : source == vehicleQueue ? "车辆队列" : source == infantryQueue ? "步兵队列" : source.T.Name + " #" + source.Id;
+        WriteCopy(queueTitle, source == null ? "无生产线" : source == vehicleQueue ? "车辆队列" : source == infantryQueue ? "步兵队列" : source.T.Name + " #" + source.Id);
         prevProducer.Disabled = nextProducer.Disabled = queueSources.Length <= 1;
         var jobs = source?.Queue.ToArray() ?? Array.Empty<TypeInfo>();
         var construction = source?.T.Key == "hq"
@@ -299,10 +306,10 @@ public partial class HarborGame
             entry.Cancel.Visible = i < jobs.Length;
             TypeInfo type = i < jobs.Length ? jobs[i] : i < total ? construction[i - jobs.Length].Type : null;
             entry.Portrait.Texture = type == null ? null : view.Art.Portrait(type);
-            entry.Name.Text = type?.Name ?? (total == 0 && row == 0 ? "暂无订单" : "—");
-            entry.Status.Text = i >= total ? "" : i >= jobs.Length ? world.ConstructionState(construction[i - jobs.Length], 0, speed) :
+            WriteCopy(entry.Name, type?.Name ?? (total == 0 && row == 0 ? "暂无订单" : "—"));
+            WriteCopy(entry.Status, i >= total ? "" : i >= jobs.Length ? world.ConstructionState(construction[i - jobs.Length], 0, speed) :
                 i == 0 ? world.QueueState(source, speed) : source.ProductionPaused ? "等待继续" : world.Funds[0] == 0 ? "等待资金" :
-                "约 " + Math.Ceiling((jobs.Take(i + 1).Sum(t => t.Seconds) - source.Work) / (world.ProductionRate(source) * speed)) + " 秒";
+                "约 " + Math.Ceiling((jobs.Take(i + 1).Sum(t => t.Seconds) - source.Work) / (world.ProductionRate(source) * speed)) + " 秒");
         }
         queueCounter.Text = $"{queuePage + 1}/{pages}  {total}/{(source?.T.Key == "hq" ? 2 : Campaign.ProductionQueueLimit)}";
         prevQueue.Disabled = queuePage <= 0;
@@ -322,7 +329,8 @@ public partial class HarborGame
     private void CancelQueueOrder(QueueRow entry)
     {
         if (CanControl && entry.Source != null && entry.Source.Queue.SequenceEqual(entry.Snapshot))
-            world.CancelOrder(entry.Source, entry.Index);
+            Feedback(world.CancelOrder(entry.Source, entry.Index) ? "cancel" : "reject");
+        else Feedback("reject");
         RefreshQueue();
     }
 
@@ -331,6 +339,7 @@ public partial class HarborGame
         if (!CanControl || world.LastReady?.Deployed != true) return;
         selected.Clear();
         selected.Add(world.LastReady);
+        Feedback("select");
         view.Center(world.LastReady.P);
         view.QueueRedraw();
     }

@@ -6,7 +6,7 @@ public enum ArmorKind { None, Flak, Plate, Light, Medium, Heavy, Wood, Steel, Co
 [Flags]public enum VeteranAbility { None=0,Firepower=1,Faster=2,Stronger=4,RateOfFire=8,SelfHeal=16 }
 public sealed class WeaponProfile {
  public readonly string RuleId;public readonly int Damage,Burst,Frames;public readonly float Range,MinimumRange,Reload,Spread;public readonly float[] Verses;
- public bool BlockedByWalls => RuleId is "M60" or "M60E" or "Vulcan" or "Para" or "ParaE" or "UCPara" or "UCElitePara" or "AWP" or "AWPE" or "CRAWP" or "CRM60" or "105mm" or "105mmE";
+ public bool BlockedByWalls => RuleId is "M60" or "M60E" or "Vulcan" or "Para" or "ParaE" or "UCPara" or "UCElitePara" or "AWP" or "AWPE" or "CRAWP" or "CRM60" or "105mm" or "105mmE" or "BasinFlame";
  public bool DamagesWalls => RuleId is "105mm" or "105mmE" or "HowitzerGun" or "HoverMissile" or "HoverMissileE" or "MissileLauncher" or "MissileLauncherE" or "CRMissileLauncher";
  public WeaponProfile(string id,int damage,int frames,float cells,float minimum,int burst,float spread,float[] verses){RuleId=id;Damage=damage;Frames=frames;Range=cells*Campaign.Tile;MinimumRange=minimum*Campaign.Tile;Reload=frames/ReferenceBalance.FramesPerGameSecond;Burst=burst;Spread=spread*Campaign.Tile;Verses=verses;}
 }
@@ -40,6 +40,10 @@ public static class ReferenceBalance {
  internal static readonly WeaponProfile WVulcan=new WeaponProfile("Vulcan",50,26,5.5f,0.0f,1,0.0f,new float[]{1.0f,0.8f,0.8f,0.5f,0.25f,0.25f,0.75f,0.5f,0.25f});
  internal static readonly WeaponProfile WUCPara=new WeaponProfile("UCPara",30,15,6.0f,0.0f,1,0.0f,new float[]{1.0f,0.8f,0.8f,0.5f,0.25f,0.25f,0.75f,0.3f,0.2f});
  internal static readonly WeaponProfile WUCElitePara=new WeaponProfile("UCElitePara",40,15,6.0f,0.0f,1,0.0f,new float[]{1.0f,0.8f,0.8f,0.5f,0.25f,0.25f,0.75f,0.3f,0.2f});
+ internal static readonly WeaponProfile WRocketSalvo=new WeaponProfile("BasinRocket",36,195,11,2.5f,4,2.25f,
+  new float[]{1,.9f,.85f,.8f,.7f,.55f,.5f,.4f,.25f});
+ internal static readonly WeaponProfile WFlameJet=new WeaponProfile("BasinFlame",79,42,3,0,1,0,
+  new float[]{1,.95f,.9f,.55f,.25f,.12f,.55f,.32f,.22f});
  public static void Configure(TypeInfo t){
   switch(t.Key){
    case "hq": Set(t,"GACNST",3000,1000,ArmorKind.Concrete,0,8,0,null,null,false);break;
@@ -59,6 +63,8 @@ public static class ReferenceBalance {
    case "ifv": Set(t,"FV",600,200,ArmorKind.Light,10,8,0,WHoverMissile,WHoverMissileE,false);break;
    case "tank": Set(t,"MTNK",700,300,ArmorKind.Heavy,7,8,0,WTank105mm,WTank105mmE,false);break;
    case "arty": Set(t,"HOWI",750,200,ArmorKind.Light,5,8,0,WHowitzerGun,WHowitzerGun,false);break;
+   case FactionVehicles.RocketCarrier: Set(t,"BASINROCKET",1150,210,ArmorKind.Light,7,11,0,WRocketSalvo,WRocketSalvo,false);break;
+   case FactionVehicles.FlameCarrier: Set(t,"BASINFLAME",650,260,ArmorKind.Medium,7,7,0,WFlameJet,WFlameJet,false);break;
    case "mcv": Set(t,"AMCV",3000,1000,ArmorKind.Heavy,4,6,0,null,null,false);break;
    case "refinery": Set(t,"GAREFN",2000,1000,ArmorKind.Wood,0,6,-50,null,null,false);break;
    case "miner": Set(t,"HARV",1400,1000,ArmorKind.Medium,4,4,0,null,null,false);break;

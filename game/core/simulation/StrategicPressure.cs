@@ -20,23 +20,45 @@ public partial class Campaign {
         float minimumHealth=RiverbendOperation==null?.25f:0;
         return units.Sum(unit=>unit.T.Price*Math.Max(minimumHealth,unit.Hp/unit.T.Hp));
     }
-    bool LaunchAiWing(int side, AiBrain brain, Piece[] units, int opponent, Piece[] known, bool raid) {
-        if (opponent < 0 || units.Length == 0) return false;
+    bool LaunchAiWing(int side, AiBrain brain, Piece[] units, int opponent, Piece[] known, bool raid, bool support = false) {
+        if (opponent < 0 || units.Length == 0 || ShimenDispatchPending(side, raid)) return false;
         units=units.Where(p=>!brain.HomeGuard.Contains(p)).ToArray();if(units.Length==0)return false;
         PointF goal = AiObjective(side, opponent, known);
-        bool direct=raid||RiverbendOperation!=null;
+        bool direct=raid||support||RiverbendOperation!=null;
         var destination=direct?goal:brain.Rally;
-        if (QueueAiMarch(units, destination, splitByMobility:true) == 0) return false;
+        int ordered = direct ? QueueFactionAdvance(side, units, destination, replace: false) :
+            QueueAiMarch(units, destination, splitByMobility: true);
+        if (ordered == 0) return false;
         brain.Wings.Add(new AiWing { Units = units, Opponent = opponent, Goal = destination, Objective=goal, Phase=direct?2:0, InitialValue=AiWingStrength(units), OrderedAt = Time, Raid = raid });
         brain.LastDispatch[opponent] = Time;
         brain.Launches++;
         if (raid) brain.Raids++;
         return true;
     }
+    int QueueFactionAdvance(int side, Piece[] troops, PointF objective, bool replace = true) {
+        var support = troops.Where(p => p.T.Key == FactionVehicles.RocketCarrier).ToArray();
+        if (support.Length == 0) return QueueAiMarch(troops, objective, true, replace, true);
+
+        int ordered = QueueAiMarch(troops.Except(support).ToArray(), objective, true, replace, true);
+        var home = Home(side);
+        float distance = Math.Max(Tile, Dist(home, objective));
+        float rear = Math.Min(.75f, 7 * Tile / distance);
+        var position = AiOpenPoint(new PointF(objective.X + (home.X - objective.X) * rear,
+            objective.Y + (home.Y - objective.Y) * rear));
+        return ordered + QueueAiMarch(support, position, true, replace, true);
+    }
+    void RecallUnescortedRockets(AiWing wing, PointF rally) {
+        if (wing.Phase == 3 || !wing.Raid && wing.Units.Any(p => p.T.Key is "tank" or "ifv")) return;
+        var support = wing.Units.Where(p => p.T.Key == FactionVehicles.RocketCarrier).ToArray();
+        if (support.Length == 0) return;
+        wing.Units = wing.Units.Except(support).ToArray();
+        foreach (var unit in support) Halt(unit);
+        QueueAiMarch(support, rally, false, true, true);
+    }
     void AiPressureRaid(int side, AiBrain brain, Piece[] available, Piece[] known, bool defending) {
         int startingGuard=Math.Min(6,HomeGuardTarget(side));
         if (defending || Time < brain.NextRaid || brain.HomeGuard.Count(p=>p.Deployed&&p.Side==side)<startingGuard || brain.Wings.Any(w=>w.Raid) || !StoryRaidAllowed(side,brain,known)) return;
-        var candidates = available.Where(p=>!p.T.Foot&&Dist(p.P,Home(side))<800)
+        var candidates = available.Where(p=>!p.T.Foot&&p.T.Key!=FactionVehicles.RocketCarrier&&Dist(p.P,Home(side))<800)
             .OrderByDescending(ReferenceBalance.Speed).ThenBy(p=>Dist(p.P,brain.Rally)).Take(RaidTeamSize).ToArray();
         if (candidates.Length < 2) return;
         int enemy = AiRaidOpponent(side, brain);

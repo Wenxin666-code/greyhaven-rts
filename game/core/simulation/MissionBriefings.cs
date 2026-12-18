@@ -21,7 +21,7 @@ namespace Greyhaven {
 
         public static readonly MissionBriefing Prologue = new MissionBriefing(
             "OPERATION 01   /   GREYHAVEN LANDING", "断线之夜", "旧港滩头 / 战役序章",
-            "你是沿岸联合保障司令部的先遣指挥官。昨夜，北线驻防军封锁旧码头，拒绝执行司令部的放行令。原定训练改为登陆行动。夺回旧码头，让补给船恢复靠泊。",
+            "你是沿岸联合保障司令部的先遣指挥官。昨夜，北线驻防军封锁旧码头，擅自设卡。原定训练改为登陆行动。夺回旧码头，让补给船恢复靠泊。",
             "在滩头展开工程车，建立补给基地，夺回旧码头。",
             "清除港区内全部封锁守军。");
 
@@ -45,17 +45,33 @@ namespace Greyhaven {
 
         public static readonly MissionBriefing Basin = new MissionBriefing(
             "OPERATION 03   /   BASIN JUNCTION", "盆地岔口", "河湾公路终点 / 盆地换装站",
-            "河湾大桥刚抢回来，送往石门的补给就上了路。公路只到盆地换装站，往前得换火车。五支地方武装封了沿线道口，石门还在等货。\n沿岸联合保障司令部命先遣队打通正线，放行补给列车。",
-            "在换装站旁建立基地，沿铁路夺回五处道口，收缴各部收到的调度令。",
+            "河湾大桥刚通，送往石门的补给货车就进了盆地。公路到换装站为止，往里走只剩一条穿山铁路，可正线已被沿线地方部队封死。\n先遣队要在这里站住脚，打通正线，把补给列车放过去。",
+            "在换装站旁展开基地，清除沿线封锁，护送补给列车发车。",
             "击败沿线五支武装，或迫使其投降。");
 
         public static readonly MissionBriefing Relay = new MissionBriefing(
-            "OPERATION 04   /   MISTRIDGE RELAY", "雾脊中继站", "西南山口 / 北岭通信枢纽",
-            "资源岛的补给线终于稳定。工程官周砚发现：灰港断线前，北岭中继站仍在转发命令。它位于地图北部、我方出生地东北方，情报坐标已标注。你从西南山口展开基地，派工兵与护卫夺回枢纽。恢复通信过半时，统辖部会向仍在抵抗的守军拨付一笔增援经费。",
-            "点击“定位中继站”查看目标；护送工兵夺控，累计恢复 6 分钟通信。",
-            "恢复达到 100% 即获胜；敌方夺回时暂停，站毁则行动失败。");
+            "OPERATION 04   /   MISTRIDGE RELAY", "雾脊中继站", "西南山口 / 司令部中继站",
+            "五份调度令全从雾脊转发，断线当晚的收发底档还留在站里。中继站原属司令部，可驻站守军已经封死了山路和机房，不准外人靠近。",
+            "从山脚展开基地，派工兵接管中继站。守住机房，恢复线路，把底档调出来。",
+            "恢复至 100% 即取胜。失守暂停，站毁即失败。\n恢复过半时，敌军会从东麓公路获得一次坦克增援。");
+
+        public static readonly MissionBriefing Shimen = new MissionBriefing(
+            "OPERATION 05   /   SHIMEN RAILYARD", "石门货场", "雾脊东谷 / 石门铁路货场",
+            "雾脊底档已经导完，但只通了石门等少数线路。要让各站都能核对原始记录，还得修好高地发射台。盆地放行的补给列车刚进石门，北线和白石已经凑到一块，正逼梁绍交出货场。先遣队下山协防，保住货场和车次，换梁绍把上高地的器材和给养送齐。",
+            "在货场西侧展开基地，与铁轨运输卫队协防石门，击退北线与白石的夺场部队。",
+            "击败或迫降北线驻防军与白石矿务警卫队。\n我方全灭或铁轨运输卫队失守货场即失败。");
+
+        public static readonly MissionBriefing Highland = new MissionBriefing(
+            "OPERATION 06   /   MISTRIDGE HIGHLAND",
+            "雾脊高地",
+            "雾脊峰顶 / 战时应急联播台",
+            "石门保住后，梁绍把器材、油料和给养送上了雾脊高地。许岑料到贺峻会鼓动各家围山，连夜抢修山顶旧发射台，又借封存的旧炮位立起三座巨炮。山顶三口油田能持续补军费，山下五家却各自扎营采矿、分别出兵并肩上山。先遣队要守住发射台，播发底档和断线指令，撑到五处道口核清。",
+            "守住山顶油田与应急发射台，抢修开机并播发底档和断线指令，撑到五处道口核清真相。",
+            "守住发射台，撑到各站公开核对完成即取胜；发射台被毁，或我方失去全部部队与基地即失败。\n三座旧巨炮不计入胜负。");
 
         public static MissionBriefing For(Campaign campaign) {
+            if (campaign.HighlandMission) return Highland;
+            if (campaign.ShimenMission) return Shimen;
             if (campaign.FirstChapter) return Prologue;
             if (campaign.BasinOperation != null) return Basin;
             return campaign.RelayMission ? Relay : campaign.IslandMission ? Island : campaign.River != null ? Riverbend : Training;

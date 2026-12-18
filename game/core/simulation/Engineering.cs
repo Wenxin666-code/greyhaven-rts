@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 namespace Greyhaven {
@@ -13,7 +13,7 @@ public partial class Campaign {
  }
  public bool CanEngineer(Piece unit,Piece target){
   return unit!=null&&unit.Deployed&&unit.T.Key=="engineer"&&EngineerBuilding(target)&&
-   (target.Side==unit.Side?target.Hp<target.T.Hp:CanCaptureBuilding(target));
+   (target.Side==unit.Side?target.Hp<target.T.Hp:!AreAllies(unit.Side,target.Side)&&CanCaptureBuilding(target));
  }
  public bool EngineerOrder(Piece unit,Piece target){
   if(!CanEngineer(unit,target))return false;
@@ -51,7 +51,7 @@ public partial class Campaign {
   if(Dist(foot.P,car.P)<34){Halt(foot);foot.Carrier=car;foot.P=car.P;if(RepairVehicle(car))Halt(car);if(car.Side==0)Radio="步兵战车："+ReferenceBalance.IFVRole(car)+"。";return true;}
   if(foot.RouteRetryAt<=Time){foot.RouteRetryAt=Time+1;PointF p;if(Exit(car,foot.T,out p))PlanRoute(foot,p,MineTraffic(foot,p));}return false;
  }
- public bool CanRepairVehicle(Piece car,Piece target){return RepairVehicle(car)&&target!=car&&target!=null&&target.Deployed&&target.Side==car.Side&&!target.T.Building&&!target.T.Foot&&target.Hp<target.T.Hp;}
+ public bool CanRepairVehicle(Piece car,Piece target){return RepairVehicle(car)&&target!=car&&target!=null&&target.Deployed&&AreAllies(target.Side,car.Side)&&!target.T.Building&&!target.T.Foot&&target.Hp<target.T.Hp;}
  public bool RepairOrder(Piece car,Piece target){if(!CanRepairVehicle(car,target))return false;Halt(car);car.SupportTarget=target;return true;}
  float RepairSearchRange(Piece car){return car.GuardHome.HasValue?3.6f*Tile:1.8f*Tile;}
  bool RepairGuardAllows(Piece car,Piece target){return Dist(car.GuardHome??car.P,target.P)<=RepairSearchRange(car);}
@@ -67,7 +67,7 @@ public partial class Campaign {
   // damaged vehicles, and returns to its anchor after the repair completes.
   if(target==null&&!car.GuardTravelling&&!car.GuardReturning&&(car.Path.Count==0||car.Escort!=null)&&Time>=car.SupportScanAt){
    car.SupportScanAt=Time+.2f;
-   target=Live(car.Side).Where(u=>CanRepairVehicle(car,u)&&RepairGuardAllows(car,u)&&Dist(car.P,u.P)<=RepairSearchRange(car)).OrderBy(u=>Dist(car.P,u.P)).FirstOrDefault();
+   target=Units.Where(u=>CanRepairVehicle(car,u)&&RepairGuardAllows(car,u)&&Dist(car.P,u.P)<=RepairSearchRange(car)).OrderBy(u=>Dist(car.P,u.P)).FirstOrDefault();
    if(target!=null){car.SupportTarget=target;car.SupportAutomatic=true;}
   }
   if(target==null)return false;

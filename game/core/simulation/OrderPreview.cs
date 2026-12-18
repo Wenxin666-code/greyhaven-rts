@@ -30,7 +30,7 @@ public partial class Campaign {
  // Hover checks never write paths/orders, and reuse connected regions per footprint.
  public bool CanMoveTo(Piece unit,PointF p){
   if(unit==null||!unit.Deployed||unit.T.Building||!ParkingAllowed(unit.Side,p))return false;
-  float pad=Clearance(unit);if(Blocked(p,pad,null)||NeutralParkingBlocked(unit,p))return false;
+  float pad=Clearance(unit);if(Blocked(p,pad,null)||!ResolveParking(unit,ref p))return false;
   var grid=Grid(pad);bool tracks=!unit.T.Foot;
   if(CanLink(tracks,unit.P,p,grid.Barriers,pad))return true;
   if(IslandMission)return IslandMovePreview(unit,p,grid,pad,tracks);

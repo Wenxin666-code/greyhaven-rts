@@ -6,7 +6,7 @@ using DrawingRect = System.Drawing.Rectangle;
 
 public partial class BattlefieldView
 {
-    private void DrawInfantry(Piece unit, Vector2 anchor, int direction, Color tint)
+    private void DrawInfantry(Piece unit, Vector2 anchor, int direction, Color tint, float? walkDistance = null)
     {
         string key = unit.T.Key;
         string baseKey = key == "at" ? "at-mobile" : key;
@@ -14,7 +14,7 @@ public partial class BattlefieldView
         var standing = new Rect2(anchor - new Vector2(.5f, .91f) * width, Vector2.One * width);
         float gaitWidth = width * 3 / 2.7f;
         var gaitBox = new Rect2(anchor - new Vector2(.5f, .91f) * gaitWidth, Vector2.One * gaitWidth);
-        float age = World.VisualTime - unit.MovedAt;
+        float age = walkDistance.HasValue ? 0 : World.VisualTime - unit.MovedAt;
 
         bool combat = Campaign.CombatInfantry(unit) && (!Campaign.ChangingStance(unit) ||
             unit.WeaponAim > .001f && (unit.Stance <= .001f || unit.Stance >= .999f)) &&
@@ -36,7 +36,7 @@ public partial class BattlefieldView
         }
         if (age < .13f)
         {
-            int frame = (int)(unit.Travel / 24 * GaitV09.Frames) % GaitV09.Frames;
+            int frame = (int)((walkDistance ?? unit.Travel) / 24 * GaitV09.Frames) % GaitV09.Frames;
             string family = "gait/" + baseKey;
             string name = $"{family}/{direction}/{frame}";
             if (art.Frame(name, false) != null)

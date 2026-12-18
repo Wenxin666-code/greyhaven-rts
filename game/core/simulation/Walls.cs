@@ -59,7 +59,8 @@ public partial class Campaign {
 
  public bool CanAttackTarget(Piece unit,Piece target){
   var weapon=ReferenceBalance.Weapon(unit);
-  return target!=null&&weapon!=null&&(!target.T.IsWall||weapon.DamagesWalls);
+  return target!=null&&weapon!=null&&(!HighlandMission||HostileTo(unit,target))&&(!target.T.IsWall||weapon.DamagesWalls)&&
+   (!ShimenMission||!AreAllies(unit.Side,target.Side)&&!IsShimenServiceTruck(target));
  }
 
  // Walk each cell crossed by the projectile, in travel order.

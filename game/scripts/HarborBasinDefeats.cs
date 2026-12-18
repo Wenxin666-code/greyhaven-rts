@@ -17,8 +17,8 @@ public partial class HarborGame
     private void UpdateBasinDefeatFeed()
     {
         var events = world.BasinOperation?.Orders.Defeats;
-        basinDefeatFeed.Visible = started && !sequence.Opening && !sequence.Departing && !Finished &&
-            !ReadingArchive && !paused && events != null && events.Count > 0;
+        basinDefeatFeed.Visible = started && !SceneRunning && !Finished &&
+            !ReadingArchive && !ReadingRoadOrder && !paused && events != null && events.Count > 0;
         if (!basinDefeatFeed.Visible) return;
         var lines = events.Where(entry => world.VisualTime - entry.At <= 18).TakeLast(3).Select(entry =>
         {
@@ -30,7 +30,8 @@ public partial class HarborGame
         }).ToArray();
         basinDefeatFeed.Visible = lines.Length > 0;
         if (lines.Length == 0) return;
-        float y = !ReadingRoadOrder && basinObjective.Visible ? basinObjective.Position.Y + 40 : 12;
+        float y = basinObjective.Visible ? basinObjective.Position.Y + 40 : 12;
+        if (basinStrikeButton.Visible) y = basinStrikeButton.Position.Y + 45;
         Position(basinDefeatFeed, 16, y, 497, 14 + 23 * lines.Length);
         ColorParagraph(basinDefeatLines, string.Join("\n", lines));
     }
