@@ -631,9 +631,10 @@ public partial class HarborGame : Node
             return;
         }
         if (input is InputEventKey { Pressed: true, Echo: false } testKey &&
-            (chapterTestOpen && testKey.Keycode == Key.Escape || testKey.Keycode == Key.F9 &&
-             !testKey.CtrlPressed && !testKey.ShiftPressed && !testKey.AltPressed &&
-             BoundAction(Key.F9) == Key.None && CanOpenChapterTest))
+            (chapterTestOpen && testKey.Keycode == Key.Escape ||
+             (testKey.Keycode == Key.F9 || testKey.PhysicalKeycode == Key.F9) &&
+             !testKey.CtrlPressed && !testKey.ShiftPressed && !testKey.AltPressed && !testKey.MetaPressed &&
+             CanOpenChapterTest))
         {
             SetChapterTest(!chapterTestOpen);
             GetViewport().SetInputAsHandled();

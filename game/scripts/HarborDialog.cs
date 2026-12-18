@@ -42,9 +42,9 @@ public partial class HarborGame
         pauseOrders = Paragraph(battlePause, 43, 301, 814, 30, 17);
         Bold(battlePause, "胜利条件", 43, 337, 85, 23, 13).Modulate = Dim;
         pauseVictory = Paragraph(battlePause, 126, 339, 731, 23, 16);
-        SetLit(AddButton(battlePause, "返回战场", 43, 381, 241, 49, () => SetPaused(false)), true);
-        AddButton(battlePause, "重开本关", 309, 381, 182, 49, () => LaunchChapter(activeChapter));
-        AddButton(battlePause, "保存并返回选关", 511, 381, 170, 49, ReturnToMissions);
+        SetLit(AddButton(battlePause, "返回战场", 43, 381, 259, 49, () => SetPaused(false)), true);
+        AddButton(battlePause, "重开本关", 322, 381, 259, 49, () => LaunchChapter(activeChapter));
+        AddButton(battlePause, "保存并返回选关", 601, 381, 259, 49, ReturnToMissions);
         AddButton(battlePause, "键盘与鼠标", 43, 443, 391, 36, OpenKeyboard);
         Bold(battlePause, "对局速度", 43, 496, 99, 30, 15);
         rateButtons = new Button[4];

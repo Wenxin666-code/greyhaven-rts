@@ -2088,6 +2088,8 @@ public partial class HarborGame
             Click(new Vector2(500, 630));
             Expect(keyboardOpen && keyboardPanel.Visible, "Pause opens keyboard settings");
             Click(keyboardRows[0].GetGlobalRect().GetCenter());
+            Press(Key.F9);
+            Expect(capturingKey == Key.D && !chapterTestOpen, "F9 stays reserved while rebinding controls");
             viewport.PushInput(new InputEventKey { PhysicalKeycode = Key.J, Pressed = true }, true);
             Expect(draftBindings[Key.D] == Key.J, "Keyboard captures a new key");
             CloseKeyboard();
@@ -2186,7 +2188,8 @@ public partial class HarborGame
             Expect(CanControl && selected.Count == Campaign.TestReinforcementCount && selected.All(unit => unit.T.Key == "arty") &&
                 selected.Select(unit => unit.P).Distinct().Count() == selected.Count, "The test panel places and selects sixteen self-propelled artillery units");
             Press(Key.Escape);
-            Click(chapterTestEntry.GetGlobalRect().GetCenter());
+            Press(Key.F9);
+            Expect(chapterTestPanel.IsVisibleInTree() && !battlePause.Visible, "F9 also works from battle pause");
             Click(chapterTestRivalry.GetGlobalRect().GetCenter());
             Expect(world.Remaining(1) == 0 && !ReadingRoadOrder && CanControl, "The rivalry button awards the first order to White Stone");
             Expect(basinDefeatFeed.Visible && basinDefeatLines.Text ==
@@ -2277,15 +2280,28 @@ public partial class HarborGame
                 Expect(!started && chosenChapter == chapter, "Leaving a preview goes back to the same chapter");
                 Click(launchChapterButton.GetGlobalRect().GetCenter());
                 Press(Key.Escape);
-                Expect(sceneTestEntry.IsVisibleInTree(), "Opening pause offers tests");
+                Expect(scenePause.IsVisibleInTree() && !chapterTestOpen && !HasTestButton(scenePause),
+                    "No test entry on opening pause " + chapter.SaveId);
                 if (i == 0) await SaveFrame("test-opening-pause");
-                Click(sceneTestEntry.GetGlobalRect().GetCenter());
+                Press(Key.Escape);
+                Press(Key.F9);
                 Expect(chapterTestPanel.IsVisibleInTree() && !scenePause.Visible && chapterTestSkip.Visible, "Opening test panel");
+                Press(Key.F9);
+                Expect(sequence.Opening && !paused && !chapterTestOpen, "F9 resumes the opening " + chapter.SaveId);
+                Press(Key.F9);
                 if (i == 0) await SaveFrame("test-opening");
                 Click(chapterTestSkip.GetGlobalRect().GetCenter());
                 Expect(CanControl && !chapterTestOpen && !sequence.Opening, "Opening can hand off early " + chapter.SaveId);
+                Press(Key.Escape);
+                Expect(battlePause.IsVisibleInTree() && !chapterTestOpen && !HasTestButton(battlePause),
+                    "No test entry on battle pause " + chapter.SaveId);
+                if (i == 0) await SaveFrame("test-battle-pause");
+                Press(Key.Escape);
                 Press(Key.F9);
                 Expect(paused && chapterTestPanel.IsVisibleInTree() && !chapterTestSkip.Visible, "Battle F9 " + chapter.SaveId);
+                Press(Key.Escape);
+                Expect(CanControl && !chapterTestOpen && !paused, "Esc resumes battle " + chapter.SaveId);
+                Press(Key.F9);
                 await SaveFrame("test-" + chapter.SaveId);
                 if (world.ShimenMission)
                     Expect(!chapterTestDefeat[2].Visible && !world.DefeatTestFaction(3, 0), "No playtest defeat for allies");
@@ -2334,9 +2350,12 @@ public partial class HarborGame
                     Expect(!started && chosenChapter == chapter, "Last preview returns to mission list");
                 }
             }
-            GD.Print("PASS: all five mission previews, opening shortcuts, F9 menus, ally filtering, restoration steps and endings.");
+            GD.Print("PASS: all six mission previews, opening shortcuts, pause menus, F9 menus, ally filtering, restoration steps and endings.");
             GD.Print("PASS: viewport input / chapters, briefing, map, handoff, building, camera, pause, controls settings and diplomacy.");
             GetTree().Quit();
+
+            static bool HasTestButton(Control menu) => menu.GetChildren().OfType<Button>().Any(button =>
+                button.Text.Contains("关卡测试") || button.Text.Contains("Mission test") || button.Text.Contains("F9"));
 
             void Press(Key key) => viewport.PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true }, true);
 

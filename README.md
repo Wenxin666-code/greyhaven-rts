@@ -8,13 +8,13 @@
 
 ## 下载与运行
 
-当前发布版为 **v1.2.0**。从 [v1.2.0 发布页](https://github.com/Wenxin666-code/greyhaven-rts/releases/tag/v1.2.0) 的 Assets 区域下载对应系统的游戏包。游戏包附带运行时，解压后可离线游玩，无需安装 Godot 或 .NET SDK。
+当前发布版为 **v1.2.1**。从 [v1.2.1 发布页](https://github.com/Wenxin666-code/greyhaven-rts/releases/tag/v1.2.1) 的 Assets 区域下载对应系统的游戏包。游戏包附带运行时，解压后可离线游玩，无需安装 Godot 或 .NET SDK。
 
 | 系统 | 下载文件 | 启动方式 |
 | --- | --- | --- |
-| Windows x64（Intel / AMD） | [Greyhaven-v1.2.0-windows-x64.zip](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.0/Greyhaven-v1.2.0-windows-x64.zip) | 完整解压，双击 `Greyhaven.exe`。启动程序、`.pck` 和数据文件夹请放在一起。 |
-| Linux x64（Intel / AMD） | [Greyhaven-v1.2.0-linux-x64.tar.gz](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.0/Greyhaven-v1.2.0-linux-x64.tar.gz) | 解压后在 `Greyhaven` 文件夹打开终端，运行 `./start-greyhaven.sh`。 |
-| macOS（Apple 芯片 / Intel） | [Greyhaven-v1.2.0-macos-universal.zip](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.0/Greyhaven-v1.2.0-macos-universal.zip) | 在 Finder 解压后打开 `断线前沿.app`。包使用临时签名，尚未做 Apple 公证和 Mac 实机验证。 |
+| Windows x64（Intel / AMD） | [Greyhaven-v1.2.1-windows-x64.zip](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.1/Greyhaven-v1.2.1-windows-x64.zip) | 完整解压，双击 `Greyhaven.exe`。启动程序、`.pck` 和数据文件夹请放在一起。 |
+| Linux x64（Intel / AMD） | [Greyhaven-v1.2.1-linux-x64.tar.gz](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.1/Greyhaven-v1.2.1-linux-x64.tar.gz) | 解压后在 `Greyhaven` 文件夹打开终端，运行 `./start-greyhaven.sh`。 |
+| macOS（Apple 芯片 / Intel） | [Greyhaven-v1.2.1-macos-universal.zip](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.1/Greyhaven-v1.2.1-macos-universal.zip) | 在 Finder 解压后打开 `断线前沿.app`。包使用临时签名，尚未做 Apple 公证和 Mac 实机验证。 |
 
 macOS 若只提示无法验证开发者，请先核对下载来源和发布页的 SHA-256，再按 Apple 指南在「系统设置 → 隐私与安全性」为该应用单独选择「仍要打开」。若显示文件损坏或恶意软件提示，请停止并反馈完整提示。[Apple 指南](https://support.apple.com/en-us/102445)
 
@@ -22,7 +22,7 @@ macOS 若只提示无法验证开发者，请先核对下载来源和发布页�
 
 仓库和发布页均已公开，无需登录 GitHub 即可下载。游玩请下载上表的成品包，完整解压并保留全部配套文件。发布页自动生成的源码压缩包供开发使用。
 
-后续版本可在[全部发布记录](https://github.com/Wenxin666-code/greyhaven-rts/releases)查看。[SHA256SUMS.txt](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.0/SHA256SUMS.txt) 用于核对下载完整性。
+后续版本可在[全部发布记录](https://github.com/Wenxin666-code/greyhaven-rts/releases)查看。[SHA256SUMS.txt](https://github.com/Wenxin666-code/greyhaven-rts/releases/download/v1.2.1/SHA256SUMS.txt) 用于核对下载完整性。
 
 ## 游戏版本
 
@@ -51,6 +51,6 @@ macOS 若只提示无法验证开发者，请先核对下载来源和发布页�
 
 ## 开发状态与使用说明
 
-v1.2.0 包含完整的六关战役。早期设计稿和旧 Windows 版本保留了部分不同的关卡与机制。主分支可能已有后续修改，游玩时以对应发布版本说明为准。
+v1.2.1 包含完整的六关战役。早期设计稿和旧 Windows 版本保留了部分不同的关卡与机制。主分支可能已有后续修改，游玩时以对应发布版本说明为准。
 
 仓库包含源码、美术和第三方资源，尚未指定覆盖整个项目的统一开源许可证。字体等附带资源遵循各自的许可文件，例如 [Noto 字体许可](game/assets/fonts/OFL.txt)。

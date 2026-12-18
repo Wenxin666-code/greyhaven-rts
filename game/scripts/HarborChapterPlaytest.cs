@@ -6,7 +6,7 @@ public partial class HarborGame
 {
     private Control chapterTestPanel;
     private Label chapterTestTitle, chapterTestSection, chapterTestNote;
-    private Button chapterTestEntry, sceneTestEntry, chapterTestFinish, chapterTestSkip, chapterTestBack;
+    private Button chapterTestFinish, chapterTestSkip, chapterTestBack;
     private Button chapterTestReinforce, chapterTestRivalry;
     private readonly Button[] chapterTestDefeat = new Button[Campaign.MaxFactions - 1];
     private readonly Button[] relayTestSteps = new Button[5];
@@ -17,8 +17,6 @@ public partial class HarborGame
 
     private void MakeChapterTestPanel()
     {
-        chapterTestEntry = AddButton(battlePause, "关卡测试  F9", 702, 381, 145, 49, () => SetChapterTest(true));
-        sceneTestEntry = AddButton(scenePause, "关卡测试  F9", 117, 165, 125, 30, () => SetChapterTest(true), 14);
         chapterTestPanel = Strip(pauseCurtain, "#202e30", "#9f9271");
         chapterTestTitle = Bold(chapterTestPanel, "", 36, 22, 648, 48, 30);
         Accent(chapterTestPanel, 36, 80, 648, 1, new Color("#65796c"));
@@ -63,10 +61,6 @@ public partial class HarborGame
 
     private void UpdateChapterTest()
     {
-        chapterTestEntry.Visible = sceneTestEntry.Visible = CanOpenChapterTest;
-        string testName = BoundAction(Key.F9) == Key.None ? "关卡测试  F9" : "关卡测试";
-        WriteCopy(chapterTestEntry, testName);
-        WriteCopy(sceneTestEntry, testName);
         chapterTestPanel.Visible = paused && chapterTestOpen;
         if (!chapterTestPanel.Visible) return;
         bool opening = sequence.Opening;

@@ -28,11 +28,16 @@ public partial class HarborGame
         using var stored = new ConfigFile();
         stored.Load(BindingsPath);
         var claimed = new HashSet<Key>();
+        Key previousF9Action = Key.None;
         foreach (var spec in ConfigurableKeys)
         {
             var key = (Key)(long)stored.GetValue("bindings", spec.Key.ToString(), (long)spec.Key);
+            if (key == Key.F9) previousF9Action = spec.Key;
             bindings[spec.Key] = IsAvailableKey(key) && claimed.Add(key) ? key : Key.None;
         }
+        // F9 is now the only test shortcut. Keep any other custom bindings intact.
+        if (previousF9Action != Key.None && !claimed.Contains(previousF9Action))
+            bindings[previousF9Action] = previousF9Action;
         keyboardPanel = Strip(pauseCurtain, "#202c32", "#ecb54e");
         Position(keyboardPanel, 235, 65, 1000, 690);
         Bold(keyboardPanel, "键盘与鼠标", 31, 15, 815, 52, 29);
@@ -95,7 +100,7 @@ public partial class HarborGame
     }
 
     private static bool IsAvailableKey(Key key) => Enum.IsDefined(key) && key is not
-        (Key.None or Key.Escape or Key.Enter or Key.F11 or Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or
+        (Key.None or Key.Escape or Key.Enter or Key.F9 or Key.F11 or Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or
          Key.Left or Key.Right or Key.Up or Key.Down) && ((int)key < (int)Key.Key0 || (int)key > (int)Key.Key9);
 
     private void CaptureBinding(InputEventKey evt)

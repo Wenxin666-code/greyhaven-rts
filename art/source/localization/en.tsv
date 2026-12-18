@@ -459,7 +459,6 @@
 重型导弹打击　×1	Missile Strike ×1
 导弹来袭　{0}	Incoming  {0}
 重型导弹已使用	Missile spent
-关卡测试  F9	Test  F9
 直接通关 · 播放结尾	Win · Play ending
 跳过开场 · 接管部队	Skip intro · Take control
 增援 {0} 辆自行火炮	Add {0} artillery units
@@ -467,7 +466,6 @@
 接管中继站	Take relay
 恢复至 {0}%	Restore to {0}%
 直接通关只预览结尾，不改动存档。	Ending preview leaves saves intact.
-关卡测试	Mission test
 关卡测试  / \s	Mission test  / \s
 继续演出  Esc	Resume  Esc
 返回战场  Esc	Back  Esc
